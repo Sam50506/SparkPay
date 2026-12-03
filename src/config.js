@@ -5,7 +5,7 @@ export const ARC_CHAIN_ID=5042002, ARC_CHAIN_HEX='0x4CEF52';
 export const DEFAULT_MAINTENANCE=false;
 export const ADMIN_ADDRESS='0x9e086e6c07d5108ce40d84e9df1ce43caedd2306';
 export const ARC_RPC    = process.env.REACT_APP_ARC_RPC||'';
-export const ARC_RPC_FALLBACK='https://rpc.testnet.arc.network';
+export const ARC_RPC_FALLBACK='https://rpc.testnet.arc.io';
 export const ARC_RPC_FALLBACK2='https://arc-testnet.drpc.org';
 export const ARC_RPC_FALLBACK3='https://5042002.rpc.thirdweb.com';
 export const SCHED_ADDR = '0x79a1C363Afd912212B7581F735a9096fB453F8be';

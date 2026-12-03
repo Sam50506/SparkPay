@@ -1,6 +1,6 @@
 const { ethers } = require("ethers");
 
-const RPC = "https://rpc.testnet.arc.network";
+const RPC = process.env.RPC_URL || "https://rpc.testnet.arc.io";
 const SCHED_ADDR = "0x79a1C363Afd912212B7581F735a9096fB453F8be";
 const PRIVATE_KEY = process.env.KEEPER_PRIVATE_KEY;
 
