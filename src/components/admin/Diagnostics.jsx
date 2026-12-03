@@ -2,7 +2,7 @@ import React from 'react';
 import { ethers } from 'ethers';
 import { SB_URL, SB_KEY, SCHED_ADDR, REMIT_ADDR, USDC_ADDR, ADMIN_ADDRESS } from '../../config';
 
-const RPC = 'https://rpc.testnet.arc.network';
+const RPC = 'https://rpc.testnet.arc.io';
 const SCHED_ABI = [
   'function paymentCount() external view returns (uint256)',
   'function getPayment(uint256 id) external view returns (tuple(address sender,address recipient,uint256 amount,uint256 releaseTime,bool executed,bool cancelled,string country))'

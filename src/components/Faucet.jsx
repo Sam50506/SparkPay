@@ -2,7 +2,7 @@ import React from 'react';
 import { ethers } from 'ethers';
 
 const ARC_RPC = process.env.REACT_APP_ARC_RPC || '';
-const ARC_RPC_FALLBACK = 'https://rpc.testnet.arc.network';
+const ARC_RPC_FALLBACK = 'https://rpc.testnet.arc.io';
 const ARC_CHAIN_ID = 5042002;
 
 const ls = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };

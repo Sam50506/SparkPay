@@ -76,7 +76,7 @@ export function useWallet({ setStatus }) {
         try {
           await eth.request({ method: 'wallet_addEthereumChain', params: [addArc({})] });
         } catch (ae) {
-          setStatus({ type: 'error', msg: 'Please add Arc Testnet manually in your wallet settings. Chain ID: 5042002, RPC: https://rpc.testnet.arc.network' });
+          setStatus({ type: 'error', msg: 'Please add Arc Testnet manually in your wallet settings. Chain ID: 5042002, RPC: https://rpc.testnet.arc.io' });
           throw ae;
         }
       } else throw e;
