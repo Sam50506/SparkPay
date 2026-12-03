@@ -35,14 +35,35 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       const amt = ethers.parseUnits(newSched.amount, 18);
       const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
       setStatus({ type: 'info', msg: 'Locking USDC in escrow...' });
-      const feeData = await signer.provider.getFeeData();
-      const gasPrice = feeData.gasPrice || ethers.parseUnits('21', 'gwei');
-      tx = await sched.schedule(
+
+      // getFeeData can throw "could not coalesce error" on Arc Testnet — use fallback
+      let gasPrice;
+      try {
+        const feeData = await signer.provider.getFeeData();
+        gasPrice = feeData.gasPrice || ethers.parseUnits('21', 'gwei');
+      } catch (feeErr) {
+        console.warn('getFeeData failed, using fallback gas price:', feeErr.message);
+        gasPrice = ethers.parseUnits('21', 'gwei');
+      }
+
+      // schedule() itself can also throw coalesce — retry once
+      const schedCall = async () => sched.schedule(
         ethers.getAddress(newSched.addr.trim()),
         releaseTime,
         newSched.country || '',
         { value: amt, gasPrice, gasLimit: 200000 }
       );
+      try {
+        tx = await schedCall();
+      } catch (callErr) {
+        if (callErr?.message?.includes('coalesce')) {
+          console.warn('schedule() coalesce error, retrying once...');
+          await new Promise(r => setTimeout(r, 2000));
+          tx = await schedCall();
+        } else {
+          throw callErr;
+        }
+      }
       setStatus({ type: 'info', msg: 'Transaction submitted! Waiting for confirmation...' });
 
       const finalizeSchedule = async () => {
