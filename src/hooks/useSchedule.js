@@ -41,7 +41,14 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
     let tx;
     try {
       const amt = ethers.parseUnits(newSched.amount, 18);
-      const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
+      /* Wrap the BrowserProvider signer so that all pre-flight RPC reads
+         (estimateGas, getNetwork, etc.) go through our stable JsonRpcProvider
+         instead of BrowserProvider — which is what causes the coalesce error.
+         The signer still signs via MetaMask; only the reads are redirected. */
+      const stableProvider = readRpc();
+      let safeSigner;
+      try { safeSigner = signer.connect(stableProvider); } catch (_) { safeSigner = signer; }
+      const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, safeSigner);
       setStatus({ type: 'info', msg: 'Locking USDC in escrow...' });
 
       // Use standalone RPC for reads to avoid BrowserProvider coalesce error
