@@ -194,10 +194,12 @@ const filtered=dedupedTxns.filter(t=>{const ms=!txSearch||(t.recipient||'').toLo
 const totalPages=Math.ceil(filtered.length/PAGE_SIZE)||1;
 
   if(!isAdminRoute&&maintenanceLoaded&&maintenanceMode&&address&&address.toLowerCase()!==ADMIN_ADDRESS){
-    return(<div style={{position:'fixed',inset:0,background:'#0a0a0a',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:24,textAlign:'center'}}>
-      <div style={{fontSize:48,marginBottom:16}}>🛠️</div>
-      <div style={{fontSize:20,fontWeight:800,color:'#fff',marginBottom:8}}>Under Maintenance</div>
-      <div style={{fontSize:14,color:'#999',maxWidth:320,lineHeight:1.6}}>SparkPay is currently undergoing maintenance. Please check back shortly.</div>
+    return(<div style={{position:'fixed',inset:0,background:'#060609',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:24,textAlign:'center'}}>
+      <div style={{width:56,height:56,borderRadius:16,background:'rgba(108,138,255,.1)',display:'flex',alignItems:'center',justifyContent:'center',marginBottom:20}}>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6C8AFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      </div>
+      <div style={{fontSize:20,fontWeight:800,color:'#F0F0F5',marginBottom:8,fontFamily:'Syne,sans-serif'}}>Under Maintenance</div>
+      <div style={{fontSize:14,color:'#8E8EA0',maxWidth:320,lineHeight:1.6}}>SparkPay is currently undergoing maintenance. Please check back shortly.</div>
     </div>);
   }
   if(isAdminRoute){
@@ -214,45 +216,54 @@ const totalPages=Math.ceil(filtered.length/PAGE_SIZE)||1;
       {showCashbackToast&&cashbackToastData&&<CashbackToast amount={cashbackToastData.amount} rarity={cashbackToastData.rarity} onClose={()=>setShowCashbackToast(false)}/>}
 
       {!address&&(
-        <div style={{minHeight:'100vh',background:'var(--bg)',overflowY:'auto'}}>
+        <div style={{minHeight:'100vh',background:'var(--bg)',overflowY:'auto',position:'relative'}}>
+          {/* Background gradient orbs */}
+          <div style={{position:'fixed',inset:0,pointerEvents:'none',overflow:'hidden',zIndex:0}}>
+            <div style={{position:'absolute',width:600,height:600,borderRadius:'50%',background:'radial-gradient(circle,rgba(108,138,255,.08) 0%,transparent 70%)',top:'-15%',left:'-10%',filter:'blur(60px)'}}/>
+            <div style={{position:'absolute',width:500,height:500,borderRadius:'50%',background:'radial-gradient(circle,rgba(52,211,153,.06) 0%,transparent 70%)',top:'10%',right:'-10%',filter:'blur(60px)'}}/>
+            <div style={{position:'absolute',width:400,height:400,borderRadius:'50%',background:'radial-gradient(circle,rgba(108,138,255,.04) 0%,transparent 70%)',bottom:'5%',left:'30%',filter:'blur(60px)'}}/>
+          </div>
 
           {/* Nav */}
-          <div style={{maxWidth:1100,margin:'0 auto',padding:'24px 40px',display:'flex',alignItems:'center',justifyContent:'space-between',animation:'slideUp .5s ease both'}}>
-            <div style={{display:'flex',alignItems:'center',gap:10}}>
-              <div style={{}}>
-                <SparkPayLogo size={40}/>
-              </div>
+          <div style={{maxWidth:1100,margin:'0 auto',padding:'20px 40px',display:'flex',alignItems:'center',justifyContent:'space-between',animation:'slideUp .5s ease both',position:'relative',zIndex:1}}>
+            <div style={{display:'flex',alignItems:'center',gap:12}}>
+              <SparkPayLogo size={42}/>
               <div>
-                <span style={{fontFamily:'var(--fd)',fontWeight:800,fontSize:18,color:'var(--tx1)'}}>SparkPay</span>
-                <div style={{display:'flex',alignItems:'center',gap:4,marginTop:2}}>
-                  <span style={{width:6,height:6,borderRadius:'50%',background:'#17e5b0',display:'inline-block'}}/>
-                  <span style={{fontSize:10,fontWeight:700,color:'var(--tx3)',letterSpacing:'.06em',textTransform:'uppercase'}}>Arc Testnet</span>
+                <span style={{fontFamily:'var(--fd)',fontWeight:800,fontSize:19,color:'var(--tx1)',letterSpacing:'-0.3px'}}>SparkPay</span>
+                <div style={{display:'flex',alignItems:'center',gap:5,marginTop:3}}>
+                  <span style={{width:6,height:6,borderRadius:'50%',background:'var(--cy)',display:'inline-block',boxShadow:'0 0 8px rgba(52,211,153,.4)'}}/>
+                  <span style={{fontSize:10,fontWeight:700,color:'var(--tx3)',letterSpacing:'.08em',textTransform:'uppercase'}}>Arc Testnet</span>
                 </div>
               </div>
-            </div>
-            <div style={{display:'flex',alignItems:'center',gap:8}}>
             </div>
           </div>
 
           {/* Hero + Connect */}
-          <div style={{maxWidth:1100,margin:'0 auto',padding:'60px 40px 80px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:60,flexWrap:'wrap'}}>
+          <div style={{maxWidth:1100,margin:'0 auto',padding:'48px 40px 72px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:64,flexWrap:'wrap',position:'relative',zIndex:1}}>
             <div style={{flex:'1 1 420px',minWidth:280}}>
-              <div style={{fontSize:12,fontWeight:700,color:'var(--ac)',letterSpacing:'.12em',textTransform:'uppercase',marginBottom:16}}>Cross-border payments, reimagined</div>
-              <div style={{fontFamily:'var(--fd)',fontSize:52,fontWeight:900,color:'var(--tx1)',lineHeight:1.05,letterSpacing:'-1px',marginBottom:20}}>Send USDC<br/><span style={{color:'var(--ac)'}}>GL<span className="ap-earth-globe" role="img" aria-label="O"></span>BALLY.</span></div>
-              <div style={{fontSize:16,color:'var(--tx2)',lineHeight:1.7,marginBottom:36,maxWidth:440}}>Send money across 150+ countries instantly. Zero fees, no banks, no KYC. Powered by Arc and USDC.</div>
-              <div style={{display:'flex',gap:24,flexWrap:'wrap'}}>
-                {[['150+','Countries'],['~0','Fees'],['Instant','Settlement'],['1%','Cashback']].map(([v,l])=>(
-                  <div key={l}>
-                    <div style={{fontFamily:'var(--fd)',fontSize:22,fontWeight:900,color:'var(--tx1)'}}>{v}</div>
-                    <div style={{fontSize:12,color:'var(--tx3)',fontWeight:600,marginTop:2}}>{l}</div>
+              <div style={{display:'inline-flex',alignItems:'center',gap:8,background:'var(--acd)',border:'1px solid var(--acs)',borderRadius:999,padding:'6px 16px 6px 10px',marginBottom:20,animation:'slideUp .4s .1s ease both'}}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span style={{fontSize:12,fontWeight:700,color:'var(--ac)',letterSpacing:'.04em'}}>Cross-border payments, reimagined</span>
+              </div>
+              <div style={{fontFamily:'var(--fd)',fontSize:'clamp(36px,5vw,56px)',fontWeight:800,color:'var(--tx1)',lineHeight:1.08,letterSpacing:'-1.5px',marginBottom:22,animation:'slideUp .5s .15s ease both'}}>Send USDC<br/><span style={{background:'linear-gradient(135deg,#6C8AFF,#34D399)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',backgroundClip:'text'}}>GL<span className="ap-earth-globe" role="img" aria-label="O" style={{WebkitTextFillColor:'initial'}}></span>BALLY.</span></div>
+              <div style={{fontSize:16,color:'var(--tx2)',lineHeight:1.75,marginBottom:40,maxWidth:440,animation:'slideUp .5s .2s ease both',fontFamily:'var(--fb)'}}>Send money across 150+ countries instantly with zero fees. No banks, no KYC. Powered by Arc and USDC.</div>
+              <div style={{display:'flex',gap:32,flexWrap:'wrap',animation:'slideUp .5s .25s ease both'}}>
+                {[['150+','Countries','#6C8AFF'],['~0','Fees','#34D399'],['Instant','Settlement','#FBBF24'],['1%','Cashback','#F87171']].map(([v,l,c])=>(
+                  <div key={l} style={{position:'relative'}}>
+                    <div style={{fontFamily:'var(--fd)',fontSize:26,fontWeight:800,color:'var(--tx1)',letterSpacing:'-0.5px'}}>{v}</div>
+                    <div style={{fontSize:11,color:'var(--tx3)',fontWeight:600,marginTop:3,letterSpacing:'.02em'}}>{l}</div>
+                    <div style={{position:'absolute',bottom:-8,left:0,width:20,height:2,borderRadius:1,background:c,opacity:.6}}/>
                   </div>
                 ))}
               </div>
             </div>
-            <div style={{flex:'0 0 360px',minWidth:280}}>
+            <div style={{flex:'0 0 380px',minWidth:280,animation:'slideUp .5s .2s ease both'}}>
               <div className="ap-connect-card">
-                <div style={{fontFamily:'var(--fd)',fontWeight:800,fontSize:20,color:'var(--tx1)',marginBottom:6}}>Get Started</div>
-                <div style={{fontSize:13,color:'var(--tx2)',marginBottom:24,lineHeight:1.6}}>Connect your wallet to start sending USDC across borders instantly.</div>
+                <div style={{width:52,height:52,borderRadius:16,background:'linear-gradient(135deg,rgba(108,138,255,.15),rgba(52,211,153,.1))',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 18px',border:'1px solid var(--b0)'}}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
+                </div>
+                <div style={{fontFamily:'var(--fd)',fontWeight:800,fontSize:22,color:'var(--tx1)',marginBottom:6,letterSpacing:'-0.3px'}}>Get Started</div>
+                <div style={{fontSize:13,color:'var(--tx2)',marginBottom:28,lineHeight:1.65,fontFamily:'var(--fb)'}}>Connect your wallet to start sending USDC across borders instantly.</div>
                 <div className="ap-connect-btns">
                   {showPicker?<WalletPicker onPick={(type,p,name)=>{setShowPicker(false);if(name)setWalletName(name);connectBrowser(type,p);}} onClose={()=>setShowPicker(false)}/>:<><button className="ap-btn ap-btn-primary" style={{marginTop:0}} onClick={()=>setShowPicker(true)}>Connect Wallet</button><div className="ap-cdivider">or</div><button className="ap-btn ap-btn-outline-full" onClick={connectWC}><IC.WC/> Connect via WalletConnect</button><ConnectTroubleshoot/></>}
                 </div>
@@ -261,24 +272,24 @@ const totalPages=Math.ceil(filtered.length/PAGE_SIZE)||1;
           </div>
 
           {/* Features */}
-          <div style={{borderTop:'1px solid var(--b0)',background:'var(--elev)'}}>
-            <div style={{maxWidth:1100,margin:'0 auto',padding:'64px 40px'}}>
-              <div style={{textAlign:'center',marginBottom:48}}>
-                <div style={{fontFamily:'var(--fd)',fontSize:28,fontWeight:800,color:'var(--tx1)',marginBottom:8}}>Everything you need to send money globally</div>
-                <div style={{fontSize:15,color:'var(--tx2)'}}>Five powerful tools. One simple interface.</div>
+          <div style={{borderTop:'1px solid var(--b0)',background:'linear-gradient(180deg,var(--surf) 0%,var(--bg) 100%)',position:'relative',zIndex:1}}>
+            <div style={{maxWidth:1100,margin:'0 auto',padding:'72px 40px'}}>
+              <div style={{textAlign:'center',marginBottom:52}}>
+                <div style={{fontFamily:'var(--fd)',fontSize:'clamp(22px,3vw,30px)',fontWeight:800,color:'var(--tx1)',marginBottom:10,letterSpacing:'-0.5px'}}>Everything you need to send money globally</div>
+                <div style={{fontSize:15,color:'var(--tx2)',fontFamily:'var(--fb)'}}>Five powerful tools. One simple interface.</div>
               </div>
-              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))',gap:24}}>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))',gap:20}}>
                 {[
-                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>,title:'Instant Send',desc:'Transfer USDC to any wallet address across 150+ countries in seconds. Zero fees, no bank delays, no KYC required.'},
-                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>,title:'Multi Send',desc:'Pay multiple recipients in one transaction. Import your recipient list via CSV, XLSX, or PDF and send in bulk.'},
-                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,title:'Scheduled Payments',desc:'Lock USDC in a smart contract escrow now. It releases to the recipient automatically at your chosen time.'},
-                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>,title:'Invoice and Pay',desc:'Create a USDC payment request and share the invoice ID with your client. They can pay from anywhere in the world.'},
-                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,title:'1% Cashback',desc:'Earn USDC rewards on every confirmed transaction of 5 USDC or more. Claim directly to your wallet once you reach 5 USDC.'},
+                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>,title:'Instant Send',desc:'Transfer USDC to any wallet across 150+ countries in seconds. Zero fees, no delays.',color:'#6C8AFF'},
+                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>,title:'Multi Send',desc:'Pay multiple recipients at once. Import via CSV, XLSX, or PDF and send in bulk.',color:'#34D399'},
+                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,title:'Scheduled Payments',desc:'Lock USDC in smart contract escrow. It releases to the recipient at your chosen time.',color:'#FBBF24'},
+                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>,title:'Invoice and Pay',desc:'Create USDC payment requests. Share the invoice ID and get paid from anywhere.',color:'#A78BFA'},
+                  {icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,title:'1% Cashback',desc:'Earn USDC rewards on every confirmed transaction of 5 USDC or more.',color:'#F87171'},
                 ].map(f=>(
-                  <div key={f.title} style={{background:'var(--card)',borderRadius:16,padding:'28px 24px',border:'1px solid var(--b0)'}}>
-                    <div style={{width:44,height:44,borderRadius:12,background:'var(--acd)',color:'var(--ac)',display:'flex',alignItems:'center',justifyContent:'center',marginBottom:16}}>{f.icon}</div>
-                    <div style={{fontFamily:'var(--fd)',fontWeight:700,fontSize:16,color:'var(--tx1)',marginBottom:8}}>{f.title}</div>
-                    <div style={{fontSize:13,color:'var(--tx2)',lineHeight:1.7}}>{f.desc}</div>
+                  <div key={f.title} style={{background:'var(--card)',borderRadius:20,padding:'28px 24px',border:'1px solid var(--b0)',transition:'all .25s',cursor:'default'}} onMouseEnter={e=>{e.currentTarget.style.borderColor='var(--b2)';e.currentTarget.style.transform='translateY(-2px)';e.currentTarget.style.boxShadow='var(--shl)';}} onMouseLeave={e=>{e.currentTarget.style.borderColor='var(--b0)';e.currentTarget.style.transform='none';e.currentTarget.style.boxShadow='none';}}>
+                    <div style={{width:46,height:46,borderRadius:14,background:`${f.color}14`,color:f.color,display:'flex',alignItems:'center',justifyContent:'center',marginBottom:18,border:`1px solid ${f.color}20`}}>{f.icon}</div>
+                    <div style={{fontFamily:'var(--fd)',fontWeight:700,fontSize:16,color:'var(--tx1)',marginBottom:8,letterSpacing:'-0.2px'}}>{f.title}</div>
+                    <div style={{fontSize:13,color:'var(--tx2)',lineHeight:1.7,fontFamily:'var(--fb)'}}>{f.desc}</div>
                   </div>
                 ))}
               </div>
@@ -286,15 +297,15 @@ const totalPages=Math.ceil(filtered.length/PAGE_SIZE)||1;
           </div>
 
           {/* Footer */}
-          <div style={{borderTop:'1px solid var(--b0)',padding:'24px 40px',textAlign:'center'}}>
-            <div style={{fontSize:12,color:'var(--tx3)'}}>SparkPay on Arc Testnet, Chain 5042002 &nbsp;<a href="https://testnet.arcscan.app" target="_blank" rel="noreferrer" style={{color:'var(--ac)',textDecoration:'none'}}>Block Explorer</a></div>
+          <div style={{borderTop:'1px solid var(--b0)',padding:'28px 40px',textAlign:'center',position:'relative',zIndex:1}}>
+            <div style={{fontSize:12,color:'var(--tx3)',fontFamily:'var(--fb)'}}>SparkPay on Arc Testnet, Chain 5042002 &nbsp;<a href="https://testnet.arcscan.app" target="_blank" rel="noreferrer" style={{color:'var(--ac)',textDecoration:'none',fontWeight:600}}>Block Explorer</a></div>
           </div>
         </div>
       )}
       {address&&(
         <div className="ap-layout">
           <aside className={'ap-sidebar'+(mobOpen?' mob-open':'')}>
-            <div className="ap-logo-area"><img src="/sparkpay-logo.jpg" width="50" height="50" style={{borderRadius:0,objectFit:"contain",background:"none"}}/><div><div className="ap-logo-name">SparkPay</div><div className="ap-logo-tag">Remittance</div></div></div>
+            <div className="ap-logo-area"><img src="/sparkpay-logo.jpg" width="44" height="44" style={{borderRadius:12,objectFit:"contain",background:"none"}}/><div><div className="ap-logo-name">SparkPay</div><div className="ap-logo-tag">Remittance</div></div></div>
             <nav className="ap-nav">
               {SIDEBAR_SECTIONS.map(sec=>(<div key={sec.title}><div className="ap-nav-sec">{sec.title}</div>{sec.items.map(({id,label,ICN,info,dot})=>(<div key={id} className={'ap-nav-item'+(tab===id?' active':'')} onClick={()=>{setTab(id);setMobOpen(false);setStatus(null);}}><ICN/>{label}{dot&&<span style={{width:7,height:7,borderRadius:'50%',background:'var(--re)',display:'inline-block',marginLeft:2,flexShrink:0}}/>}<NavTooltip text={info}/></div>))}</div>))}
             </nav>
@@ -306,7 +317,9 @@ const totalPages=Math.ceil(filtered.length/PAGE_SIZE)||1;
           {mobOpen&&<div onClick={()=>setMobOpen(false)} style={{position:'fixed',inset:0,zIndex:99,background:'transparent'}}/>}
           <div className="ap-topbar">
             <div style={{display:'flex',alignItems:'center',gap:12}}><button className="ap-btn-icon mob-show" onClick={()=>setMobOpen(true)} style={{border:'none',background:'var(--elev)'}}><IC.Menu/></button><span style={{fontFamily:'var(--fd)',fontWeight:700,fontSize:16,letterSpacing:'-.2px',color:'var(--tx1)'}}>{PAGE_TITLES[tab]||'SparkPay'}</span></div>
-            <div style={{display:'flex',alignItems:'center',gap:8}}><div style={{fontFamily:'var(--fd)',fontWeight:700,fontSize:13,color:'var(--ac2)',background:'var(--acd)',padding:'6px 12px',borderRadius:8,border:'1px solid var(--acs)'}}>${balance}</div><div className="ap-badge ap-badge-blue mob-hide" style={{padding:'6px 12px',fontSize:12,fontFamily:'monospace'}}>{short(address)}</div><button onClick={refreshBal} title="Refresh Balance" style={{display:"flex",alignItems:"center",justifyContent:"center",width:36,height:36,borderRadius:8,border:"1px solid var(--b1)",background:"var(--card)",cursor:"pointer",fontSize:18,color:"var(--tx2)",flexShrink:0}}>↻</button><button className="ap-btn ap-btn-danger" onClick={doDisconnect}>Disconnect</button></div>
+            <div style={{display:'flex',alignItems:'center',gap:8}}><div style={{fontFamily:'var(--fd)',fontWeight:700,fontSize:13,color:'var(--ac2)',background:'var(--acd)',padding:'7px 14px',borderRadius:10,border:'1px solid var(--acs)'}}>${balance}</div><div className="ap-badge ap-badge-blue mob-hide" style={{padding:'7px 14px',fontSize:11,fontFamily:'monospace',borderRadius:10}}>{short(address)}</div><button onClick={refreshBal} title="Refresh Balance" style={{display:"flex",alignItems:"center",justifyContent:"center",width:36,height:36,borderRadius:10,border:"1px solid var(--b1)",background:"var(--card)",cursor:"pointer",fontSize:16,color:"var(--tx2)",flexShrink:0}}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            </button><button className="ap-btn ap-btn-danger" onClick={doDisconnect}>Disconnect</button></div>
           </div>
           <div className="ap-page"><div className="ap-page-enter">{status&&<div className={statusCls(status)} style={{marginBottom:20}}>{status.msg}</div>}{(()=>{switch(tab){case 'send':return <SendPage contacts={contacts} sendAmt={sendAmt} setSendAmt={setSendAmt} sendTo={sendTo} setSendTo={setSendTo} sendCtry={sendCtry} setSendCtry={setSendCtry} convertedVal={convertedVal} showScanner={showScanner} setShowScanner={setShowScanner} handleSendReview={handleSendReview} loading={loading}/>;case 'multi':return <MultiSend multi={multi} setMulti={setMulti} loading={loading} handleMultiReview={handleMultiReview} contacts={contacts}/>;case 'invoice':return <InvoicePage invPayer={invPayer} setInvPayer={setInvPayer} invAmt={invAmt} setInvAmt={setInvAmt} invDesc={invDesc} setInvDesc={setInvDesc} invCtry={invCtry} setInvCtry={setInvCtry} invId={invId} handleCreateInv={handleCreateInv} loading={loading} setPayId={setPayId} setTab={setTab} contacts={contacts}/>;case 'pay':return <PayPage payId={payId} setPayId={setPayId} payDet={payDet} setPayDet={setPayDet} handlePayInvReview={handlePayInvReview} loading={loading} setConfirmData={setConfirmData} setConfirmAction={setConfirmAction} setShowConfirm={setShowConfirm} address={address}/>;case 'contacts':return <ContactsPage contacts={contacts} setContacts={setContacts} txns={allTxns} setTab={setTab} setSendTo={setSendTo} setSendCtry={setSendCtry} setStatus={setStatus} cName={cName} setCName={setCName} cAddr={cAddr} setCAddr={setCAddr} cCtry={cCtry} setCCtry={setCCtry} cSearch={cSearch} setCSearch={setCSearch} editId={editId} setEditId={setEditId} showAdd={showAdd} setShowAdd={setShowAdd} manageContacts={manageContacts} setManageContacts={setManageContacts} selectedContacts={selectedContacts} setSelectedContacts={setSelectedContacts}/>;case 'schedule':return <SchedulePage newSched={newSched} setNewSched={setNewSched} handleSchedule={handleSchedule} handleExecute={handleExecute} handleCancelSched={handleCancelSched} loading={loading} address={address} provider={provider} signer={signer} rates={rates} balance={balance} contacts={contacts}/>;case 'history':return <HistoryPage allTxns={allTxns} txns={txns} chartData={chartData} totalSent={totalSent} dedupedTxns={dedupedTxns} filtered={filtered} totalPages={totalPages} txSearch={txSearch} setTxSearch={setTxSearch} txFilter={txFilter} setTxFilter={setTxFilter} txPage={txPage} setTxPage={setTxPage} manageTxns={manageTxns} setManageTxns={setManageTxns} selectedTxns={selectedTxns} setSelectedTxns={setSelectedTxns} expandedTx={expandedTx} setExpandedTx={setExpandedTx} exportCSV={exportCSV} refreshPendingTxns={refreshPendingTxns} loadContractHistory={loadContractHistory} address={address} deletedHashes={deletedHashes} setDeletedHashes={setDeletedHashes} setTxns={setTxns}/>;case 'rates':return <RatesPage rates={rates} rateSearch={rateSearch} setRateSearch={setRateSearch}/>;case 'fees':return <FeesPage/>;case 'rewards':return <RewardsPage cashbackPending={cashbackPending} claimAmt={claimAmt} setClaimAmt={setClaimAmt} claimCashback={claimCashback} claimLoading={claimLoading} claimSubmitted={claimSubmitted} myClaimsHistory={myClaimsHistory} claimsLoading={claimsLoading} fetchMyClaims={fetchMyClaims} cashbackHistory={cashbackHistory}/>;case 'receive':return <ReceivePage address={address} setShowQR={setShowQR}/>;case 'settings':return <SettingsPage dm={dm} setDm={setDm} defCtry={defCtry} setDefCtry={setDefCtry} setSendCtry={setSendCtry} address={address} pendingClaimsCount={pendingClaimsCount} setPendingClaimsCount={setPendingClaimsCount} setContacts={setContacts} setScheds={setScheds} setTxns={setTxns} setCashbackPending={setCashbackPending} setCashbackHistory={setCashbackHistory} setStatus={setStatus}/>;case 'about':return <AboutPage/>;case 'faq':return <FaqPage/>;case 'faucet':return <Faucet address={address} balance={balance} setBalance={setBalance} faucetLoading={faucetLoading} setFaucetLoading={setFaucetLoading} faucetMsg={faucetMsg} setFaucetMsg={setFaucetMsg} lastClaim={lastClaim} setLastClaim={setLastClaim}/>;default:return <SendPage contacts={contacts} sendAmt={sendAmt} setSendAmt={setSendAmt} sendTo={sendTo} setSendTo={setSendTo} sendCtry={sendCtry} setSendCtry={setSendCtry} convertedVal={convertedVal} showScanner={showScanner} setShowScanner={setShowScanner} handleSendReview={handleSendReview} loading={loading}/>;}})()} <div style={{textAlign:'center',marginTop:28,fontSize:11,color:'var(--tx3)'}}>SparkPay on Arc Testnet, Chain {ARC_CHAIN_ID} &nbsp;<a href="https://testnet.arcscan.app" target="_blank" rel="noreferrer" style={{color:'var(--ac)',textDecoration:'none'}}>Block Explorer</a></div></div></div>
           <nav className="ap-botnav">
