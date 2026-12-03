@@ -7,7 +7,7 @@ export function TimePicker({value, onChange}){
   const [minInput, setMinInput] = React.useState('');
 
   const parsed = (value||'09:00').split(':');
-  const h24 = parseInt(parsed[0])||9;
+  const h24 = isNaN(parseInt(parsed[0])) ? 9 : parseInt(parsed[0]);
   const min = parsed[1]||'00';
   const isPM = h24 >= 12;
   const h12 = h24===0?12:h24>12?h24-12:h24;

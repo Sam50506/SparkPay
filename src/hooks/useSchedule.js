@@ -1,7 +1,15 @@
 import { useCallback } from 'react';
 import { ethers } from 'ethers';
-import { SCHED_ADDR, sbFetch, awaitReceipt } from '../config';
+import { SCHED_ADDR, ARC_CHAIN_ID, ARC_RPC_FALLBACK, sbFetch, awaitReceipt } from '../config';
 import { lsSave, ls } from '../config';
+
+/* Standalone read-only provider — never touches BrowserProvider, so it
+   cannot trigger the "could not coalesce error" that ethers v6 throws
+   when the testnet returns inconsistent network metadata. */
+const readRpc = () => {
+  const net = ethers.Network.from({ name: 'arc-testnet', chainId: ARC_CHAIN_ID });
+  return new ethers.JsonRpcProvider(ARC_RPC_FALLBACK, net, { staticNetwork: net });
+};
 
 export const SCHED_ABI = [
   'function schedule(address payable recipient,uint256 releaseTime,string calldata country) external payable returns (uint256)',
@@ -36,40 +44,33 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
       setStatus({ type: 'info', msg: 'Locking USDC in escrow...' });
 
-      // getFeeData can throw "could not coalesce error" on Arc Testnet — use fallback
-      let gasPrice;
+      // Use standalone RPC for reads to avoid BrowserProvider coalesce error
+      let gasPrice, nonce;
       try {
-        const feeData = await signer.provider.getFeeData();
-        gasPrice = feeData.gasPrice || ethers.parseUnits('21', 'gwei');
-      } catch (feeErr) {
-        console.warn('getFeeData failed, using fallback gas price:', feeErr.message);
+        const rp = readRpc();
+        const [feeData, n] = await Promise.all([
+          rp.getFeeData(),
+          rp.getTransactionCount(address, 'pending')
+        ]);
+        gasPrice = feeData.gasPrice && feeData.gasPrice > 0n ? feeData.gasPrice : ethers.parseUnits('21', 'gwei');
+        nonce = n;
+      } catch (_) {
         gasPrice = ethers.parseUnits('21', 'gwei');
+        nonce = undefined; // let wallet decide
       }
 
-      // schedule() itself can also throw coalesce — retry once
-      const schedCall = async () => sched.schedule(
+      tx = await sched.schedule(
         ethers.getAddress(newSched.addr.trim()),
         releaseTime,
         newSched.country || '',
-        { value: amt, gasPrice, gasLimit: 200000 }
+        { value: amt, gasPrice, gasLimit: 200000, ...(nonce != null ? { nonce } : {}) }
       );
-      try {
-        tx = await schedCall();
-      } catch (callErr) {
-        if (callErr?.message?.includes('coalesce')) {
-          console.warn('schedule() coalesce error, retrying once...');
-          await new Promise(r => setTimeout(r, 2000));
-          tx = await schedCall();
-        } else {
-          throw callErr;
-        }
-      }
       setStatus({ type: 'info', msg: 'Transaction submitted! Waiting for confirmation...' });
 
       const finalizeSchedule = async () => {
         setStatus({ type: 'success', msg: 'Payment scheduled! USDC locked in escrow until ' + new Date(releaseTime * 1000).toLocaleString() });
         try {
-          const sched2 = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer.provider || signer);
+          const sched2 = new ethers.Contract(SCHED_ADDR, SCHED_ABI, readRpc());
           const count = Number(await sched2.paymentCount());
           const newId = count - 1;
           await fetch('/api/schedule-request', {
@@ -98,8 +99,10 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       };
 
       try {
+        // Use standalone RPC to wait for receipt — avoids coalesce on polling
+        const rp = readRpc();
         await Promise.race([
-          tx.wait(),
+          rp.waitForTransaction(tx.hash, 1, 30000),
           new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 30000))
         ]);
       } catch (waitErr) {
@@ -115,7 +118,7 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
         console.warn('tx.wait() did not resolve cleanly, falling back to background poll:', waitErr.message);
         setStatus({ type: 'info', msg: 'Still confirming on-chain (this can take a bit longer than usual)... Transaction hash: ' + tx.hash });
         setLoading(false);
-        awaitReceipt(signer.provider || signer, tx.hash, 300000).then(receipt => {
+        awaitReceipt(readRpc(), tx.hash, 300000).then(receipt => {
           if (receipt) {
             finalizeSchedule();
           } else {
@@ -133,7 +136,7 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
         console.warn('Coalesce error after tx broadcast, falling back to poll:', tx.hash);
         setStatus({ type: 'info', msg: 'RPC hiccup — confirming your transaction in the background... Hash: ' + tx.hash });
         setLoading(false);
-        awaitReceipt(signer.provider || signer, tx.hash, 300000).then(receipt => {
+        awaitReceipt(readRpc(), tx.hash, 300000).then(receipt => {
           if (receipt) {
             setStatus({ type: 'success', msg: 'Payment scheduled! USDC locked in escrow until ' + new Date(releaseTime * 1000).toLocaleString() });
             setNewSched({ addr: '', amount: '', country: '', freq: 'once', next: '', time: '' });
