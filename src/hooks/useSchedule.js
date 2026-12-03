@@ -30,13 +30,14 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
     if (!signer) { setStatus({ type: 'error', msg: 'Connect your wallet first' }); return; }
     const releaseTime=Math.floor(new Date(sy,sm-1,sd,sh,smin,0).getTime()/1000);
     setLoading(true);
+    let tx;
     try {
       const amt = ethers.parseUnits(newSched.amount, 18);
       const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
       setStatus({ type: 'info', msg: 'Locking USDC in escrow...' });
       const feeData = await signer.provider.getFeeData();
       const gasPrice = feeData.gasPrice || ethers.parseUnits('21', 'gwei');
-      let tx = await sched.schedule(
+      tx = await sched.schedule(
         ethers.getAddress(newSched.addr.trim()),
         releaseTime,
         newSched.country || '',
@@ -105,6 +106,23 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       await finalizeSchedule();
     } catch (e) {
       console.error('Schedule error full:', e, JSON.stringify(e));
+      // "could not coalesce error" is an ethers.js RPC polling glitch, not a real failure.
+      // If the tx was already broadcast (tx exists), fall back to background polling.
+      if (e?.message?.includes('coalesce') && typeof tx !== 'undefined' && tx?.hash) {
+        console.warn('Coalesce error after tx broadcast, falling back to poll:', tx.hash);
+        setStatus({ type: 'info', msg: 'RPC hiccup — confirming your transaction in the background... Hash: ' + tx.hash });
+        setLoading(false);
+        awaitReceipt(signer.provider || signer, tx.hash, 300000).then(receipt => {
+          if (receipt) {
+            setStatus({ type: 'success', msg: 'Payment scheduled! USDC locked in escrow until ' + new Date(releaseTime * 1000).toLocaleString() });
+            setNewSched({ addr: '', amount: '', country: '', freq: 'once', next: '', time: '' });
+            setTimeout(refreshBal, 4000);
+          } else {
+            setStatus({ type: 'error', msg: 'Could not confirm after 5 min. Check tx on explorer before retrying: ' + tx.hash });
+          }
+        });
+        return;
+      }
       let msg = 'Scheduling failed: ' + (e?.reason || e?.shortMessage || e?.message || 'Unknown error');
       if (e?.code === 4001 || e?.code === 'ACTION_REJECTED') msg = 'Transaction cancelled.';
       else if (e?.message?.includes('Too early')) msg = 'Release time must be in the future.';
