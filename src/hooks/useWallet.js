@@ -4,6 +4,14 @@ import { EthereumProvider } from '@walletconnect/ethereum-provider';
 import { ARC_CHAIN_ID, ARC_CHAIN_HEX, ARC_RPC, ARC_RPC_FALLBACK, WC_ID } from '../config';
 import { short, requestNotifPermission, lsSave, getProvider } from '../config';
 
+/* Static network object — prevents ethers v6 from re-detecting the
+   network on every RPC call, which causes "could not coalesce error"
+   when the testnet returns inconsistent chain metadata. */
+const arcStaticNetwork = ethers.Network.from({
+  name: 'arc-testnet',
+  chainId: ARC_CHAIN_ID,
+});
+
 // Everything related to connecting/disconnecting a wallet lives here.
 // Moved out of App.js so wallet logic can be read, tested, and changed
 // on its own without touching the rest of the app.
@@ -101,7 +109,7 @@ export function useWallet({ setStatus }) {
       const eth = provObj || (window.okxwallet && (type === 'OKX Wallet' || provObj?.isOkxWallet || provObj?.isOKExWallet) ? window.okxwallet : null) || await getProvider();
       if (!eth) { setStatus({ type: 'error', msg: 'No wallet found. Install MetaMask.' }); return; }
       await eth.request({ method: 'eth_requestAccounts' });
-      const bp = new ethers.BrowserProvider(eth, { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
+      const bp = new ethers.BrowserProvider(eth, arcStaticNetwork);
       await ensureArc(eth);
       let name = 'Browser Wallet';
       if (eth.isMises || (window.mises?.ethereum === eth)) name = 'Mises';
@@ -170,7 +178,7 @@ export function useWallet({ setStatus }) {
       } catch (e) {
         if (e.code === 4902) await wcp.request({ method: 'wallet_addEthereumChain', params: [addArc({})] });
       }
-      const bp = new ethers.BrowserProvider(wcp, { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
+      const bp = new ethers.BrowserProvider(wcp, arcStaticNetwork);
       wcProvRef.current = wcp;
       setWalletName('WalletConnect');
       await finaliseConnect(bp);
