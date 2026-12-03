@@ -41,36 +41,14 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
     let tx;
     try {
       const amt = ethers.parseUnits(newSched.amount, 18);
-      /* Wrap the BrowserProvider signer so that all pre-flight RPC reads
-         (estimateGas, getNetwork, etc.) go through our stable JsonRpcProvider
-         instead of BrowserProvider — which is what causes the coalesce error.
-         The signer still signs via MetaMask; only the reads are redirected. */
-      const stableProvider = readRpc();
-      let safeSigner;
-      try { safeSigner = signer.connect(stableProvider); } catch (_) { safeSigner = signer; }
-      const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, safeSigner);
+      const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
       setStatus({ type: 'info', msg: 'Locking USDC in escrow...' });
-
-      // Use standalone RPC for reads to avoid BrowserProvider coalesce error
-      let gasPrice, nonce;
-      try {
-        const rp = readRpc();
-        const [feeData, n] = await Promise.all([
-          rp.getFeeData(),
-          rp.getTransactionCount(address, 'pending')
-        ]);
-        gasPrice = feeData.gasPrice && feeData.gasPrice > 0n ? feeData.gasPrice : ethers.parseUnits('21', 'gwei');
-        nonce = n;
-      } catch (_) {
-        gasPrice = ethers.parseUnits('21', 'gwei');
-        nonce = undefined; // let wallet decide
-      }
 
       tx = await sched.schedule(
         ethers.getAddress(newSched.addr.trim()),
         releaseTime,
         newSched.country || '',
-        { value: amt, gasPrice, gasLimit: 200000, ...(nonce != null ? { nonce } : {}) }
+        { value: amt, gasLimit: 200000 }
       );
       setStatus({ type: 'info', msg: 'Transaction submitted! Waiting for confirmation...' });
 
@@ -136,12 +114,15 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       }
       await finalizeSchedule();
     } catch (e) {
-      console.error('Schedule error full:', e, JSON.stringify(e));
-      // "could not coalesce error" is an ethers.js RPC polling glitch, not a real failure.
-      // If the tx was already broadcast (tx exists), fall back to background polling.
-      if (e?.message?.includes('coalesce') && typeof tx !== 'undefined' && tx?.hash) {
-        console.warn('Coalesce error after tx broadcast, falling back to poll:', tx.hash);
-        setStatus({ type: 'info', msg: 'RPC hiccup — confirming your transaction in the background... Hash: ' + tx.hash });
+      console.error('Schedule error full:', e);
+      console.error('Schedule error JSON:', JSON.stringify(e, Object.getOwnPropertyNames(e), 2));
+      console.error('Inner e.error:', e?.error);
+      console.error('Inner e.info:', e?.info);
+
+      // If tx was already broadcast, fall back to background polling regardless of error type
+      if (typeof tx !== 'undefined' && tx?.hash) {
+        console.warn('Error after tx broadcast, falling back to poll:', tx.hash);
+        setStatus({ type: 'info', msg: 'Confirming your transaction in the background... Hash: ' + tx.hash });
         setLoading(false);
         awaitReceipt(readRpc(), tx.hash, 300000).then(receipt => {
           if (receipt) {
@@ -154,11 +135,21 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
         });
         return;
       }
-      let msg = 'Scheduling failed: ' + (e?.reason || e?.shortMessage || e?.message || 'Unknown error');
-      if (e?.code === 4001 || e?.code === 'ACTION_REJECTED') msg = 'Transaction cancelled.';
-      else if (e?.message?.includes('Too early')) msg = 'Release time must be in the future.';
-      else if (e?.message?.includes('insufficient')) msg = 'Insufficient balance to lock this amount.';
-      else if (e?.message?.includes('reverted')) msg = 'Transaction reverted: '+(e?.reason||e?.data?.message||e?.error?.message||'Make sure the release time is in the future and your balance covers the amount.');
+
+      /* "could not coalesce error" is ethers v6 wrapping an unrecognized
+         error from the wallet/RPC. The REAL error is inside e.error or
+         e.info.error. Dig it out so the user sees what actually failed. */
+      const inner = e?.error?.message || e?.info?.error?.message || e?.error?.data?.message || '';
+      const outerMsg = e?.reason || e?.shortMessage || e?.message || 'Unknown error';
+      // Combine: show inner error if it exists and is different from outer
+      const realMsg = (inner && !outerMsg.includes(inner)) ? inner : outerMsg;
+
+      let msg = 'Scheduling failed: ' + realMsg;
+      if (e?.code === 4001 || e?.code === 'ACTION_REJECTED' || inner.includes('rejected') || inner.includes('denied')) msg = 'Transaction cancelled.';
+      else if (realMsg.includes('Too early')) msg = 'Release time must be in the future.';
+      else if (realMsg.includes('insufficient') || inner.includes('insufficient')) msg = 'Insufficient balance to lock this amount.';
+      else if (realMsg.includes('reverted') || inner.includes('revert')) msg = 'Transaction reverted: '+(e?.reason||inner||'Make sure the release time is in the future and your balance covers the amount.');
+      else if (realMsg.includes('coalesce')) msg = 'Scheduling failed (wallet error): ' + (inner || 'Open browser console (F12) for details. Likely: insufficient balance, wrong network, or RPC issue.');
       setStatus({ type: 'error', msg });
     }
     setLoading(false);
