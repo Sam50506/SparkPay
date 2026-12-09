@@ -26,6 +26,7 @@ export default function Faucet({ address, balance, setBalance, faucetLoading, se
     setFaucetLoading(false);
     const prevBal = parseFloat(balance);
     let attempts = 0;
+    let polling = true;
     const getBal = async () => {
       try {
         const rp = new ethers.JsonRpcProvider(ARC_RPC || ARC_RPC_FALLBACK, { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
@@ -33,20 +34,24 @@ export default function Faucet({ address, balance, setBalance, faucetLoading, se
         return parseFloat(ethers.formatUnits(b, 18));
       } catch { return prevBal; }
     };
-    const poll = setInterval(async () => {
+    const checkBal = async () => {
+      if (!polling) return;
       attempts++;
       const newBal = await getBal();
       if (newBal >= prevBal + 19) {
-        clearInterval(poll);
+        polling = false;
         lsSave('arc_faucet_last_' + address, Date.now());
         setLastClaim(Date.now());
         setBalance(newBal.toFixed(2));
         setFaucetMsg({ type: 'success', msg: '20 USDC received! Next claim in 2 hours.' });
-      } else if (attempts >= 20) {
-        clearInterval(poll);
+      } else if (attempts >= 18) {
+        polling = false;
         setFaucetMsg({ type: 'error', msg: 'Claim not detected. Try again when ready.' });
       }
-    }, 30000);
+    };
+    setTimeout(checkBal, 5000);
+    const poll = setInterval(checkBal, 10000);
+    setTimeout(() => { polling = false; clearInterval(poll); }, 180000);
   };
 
   const cooldownLeft = Math.max(0, Math.ceil((2 * 60 * 60 * 1000 - (Date.now() - lastClaim)) / 60000));

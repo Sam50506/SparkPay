@@ -8,6 +8,32 @@ export const ARC_RPC    = process.env.REACT_APP_ARC_RPC||'';
 export const ARC_RPC_FALLBACK='https://rpc.testnet.arc.io';
 export const ARC_RPC_FALLBACK2='https://arc-testnet.drpc.org';
 export const ARC_RPC_FALLBACK3='https://5042002.rpc.thirdweb.com';
+/* Fetches a live gas price from Arc Testnet, trying each RPC in order with a
+   timeout, falling back to a safe default if all of them fail. Used before
+   eth_sendTransaction so wallets (OKX in particular) don't have to work out
+   the network fee themselves — some wallets show "Failed to fetch" and
+   disable Confirm if their own fee lookup fails. Returns a BigInt. */
+export async function fetchArcGasPrice() {
+  try {
+    const rpcs = [ARC_RPC_FALLBACK2, ARC_RPC_FALLBACK3, ARC_RPC, ARC_RPC_FALLBACK].filter(Boolean);
+    let feeData = null;
+    for (const rpc of rpcs) {
+      try {
+        const rp = new ethers.JsonRpcProvider(rpc, { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
+        feeData = await Promise.race([
+          rp.getFeeData(),
+          new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 4000))
+        ]);
+        if (feeData) break;
+      } catch {}
+    }
+    const fp = feeData?.gasPrice;
+    return (fp && fp > 0n) ? fp : ethers.parseUnits('100', 'gwei');
+  } catch {
+    return ethers.parseUnits('100', 'gwei');
+  }
+}
+
 export const SCHED_ADDR = '0x79a1C363Afd912212B7581F735a9096fB453F8be';
 export const REMIT_ADDR = process.env.REACT_APP_REMIT_ADDR||'0xfDBaC6e9C4Eb93BFb60294E8C7D7cdEeAA000219';
 export const USDC_ADDR  = process.env.REACT_APP_USDC_ADDR||'0x3600000000000000000000000000000000000000';
@@ -23,6 +49,7 @@ export const ALL_CC={'Afghanistan':'AF','Albania':'AL','Algeria':'DZ','Argentina
 export const CC={Pakistan:'PK',Nigeria:'NG',India:'IN',Philippines:'PH',Bangladesh:'BD',Mexico:'MX',Brazil:'BR',Indonesia:'ID',Vietnam:'VN',Ghana:'GH',Kenya:'KE',Egypt:'EG',Turkey:'TR',Argentina:'AR',Colombia:'CO',Ukraine:'UA',Ethiopia:'ET',Tanzania:'TZ',Uganda:'UG',Nepal:'NP',Australia:'AU',Cambodia:'KH',Canada:'CA',Chile:'CL',China:'CN',Japan:'JP',Malaysia:'MY',Morocco:'MA',Peru:'PE',Poland:'PL',Romania:'RO',Russia:'RU','Saudi Arabia':'SA',Singapore:'SG','South Africa':'ZA','South Korea':'KR','Sri Lanka':'LK',Thailand:'TH','United Arab Emirates':'AE','United Kingdom':'GB'};
 export const flagEmoji=cc=>cc?String.fromCodePoint(...cc.toUpperCase().split('').map(c=>0x1F1E6+c.charCodeAt(0)-65)):'';
 export const CURRENCY={Pakistan:'PKR',Nigeria:'NGN',India:'INR',Philippines:'PHP',Bangladesh:'BDT',Mexico:'MXN',Brazil:'BRL',Indonesia:'IDR',Vietnam:'VND',Ghana:'GHS',Kenya:'KES',Egypt:'EGP',Turkey:'TRY',Argentina:'ARS',Colombia:'COP',Ukraine:'UAH',Ethiopia:'ETB',Tanzania:'TZS',Uganda:'UGX',Nepal:'NPR',Australia:'AUD',Cambodia:'KHR',Canada:'CAD',Chile:'CLP',China:'CNY',Japan:'JPY',Malaysia:'MYR',Morocco:'MAD',Peru:'PEN',Poland:'PLN',Romania:'RON',Russia:'RUB','Saudi Arabia':'SAR',Singapore:'SGD','South Africa':'ZAR','South Korea':'KRW','Sri Lanka':'LKR',Thailand:'THB','United Arab Emirates':'AED','United Kingdom':'GBP'};
+export const getCurrencyForCountry=c=>ALL_CURRENCY[c]||CURRENCY[c]||null;
 
 export const REMIT_ABI=[
   {inputs:[{name:'payer',type:'address'},{name:'amount',type:'uint256'},{name:'description',type:'string'},{name:'country',type:'string'}],name:'createInvoice',outputs:[{name:'',type:'bytes32'}],stateMutability:'nonpayable',type:'function'},
@@ -126,3 +153,4 @@ export const sbFetch=(path,opts={})=>fetch(SB_URL+path,{...opts,headers:{'apikey
 export const sbInsert=(table,data)=>sbFetch('/rest/v1/'+table,{method:'POST',body:JSON.stringify(data)});
 export const sbSelect=(table,query)=>sbFetch('/rest/v1/'+table+'?'+query);
 export const sbUpdate=(table,query,data)=>sbFetch('/rest/v1/'+table+'?'+query,{method:'PATCH',body:JSON.stringify(data)});
+export const sbDelete=(table,query)=>sbFetch('/rest/v1/'+table+'?'+query,{method:'DELETE'});

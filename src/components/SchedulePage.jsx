@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import CountrySelect from './CountrySelect';
 import TimePicker from './TimePicker';
 import { OnChainSchedules } from './ScheduledPaymentsPanel';
-import { SCHED_ADDR, isValidAddr } from '../config';
+import { SCHED_ADDR, isValidAddr, getCurrencyForCountry } from '../config';
 import { SCHED_ABI } from '../hooks/useSchedule';
 
 const TZ_LABEL = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -16,7 +16,29 @@ export default function SchedulePage({
   const [confirming, setConfirming] = useState(false);
   const [showContacts, setShowContacts] = useState(false);
   const [contactSearch, setContactSearch] = useState('');
+  const [inputMode, setInputMode] = useState('usdc');
+  const [localAmt, setLocalAmt] = useState('');
   const contactsRef = useRef(null);
+
+  const schedCurrency = getCurrencyForCountry(newSched.country);
+  const schedRate = schedCurrency && rates ? rates[schedCurrency] : null;
+
+  const handleLocalAmtChange = (val) => {
+    setLocalAmt(val);
+    if (!val || !schedRate) { setNewSched(s => ({ ...s, amount: '' })); return; }
+    const parsed = parseFloat(val);
+    if (isNaN(parsed) || parsed <= 0) { setNewSched(s => ({ ...s, amount: '' })); return; }
+    const usdc = parsed / schedRate;
+    setNewSched(s => ({ ...s, amount: usdc < 0.01 ? usdc.toFixed(6) : usdc.toFixed(2) }));
+  };
+
+  const handleUsdcAmtChange = (val) => {
+    setNewSched(s => ({ ...s, amount: val }));
+    if (!val || !schedRate) { setLocalAmt(''); return; }
+    const parsed = parseFloat(val);
+    if (isNaN(parsed) || parsed <= 0) { setLocalAmt(''); return; }
+    setLocalAmt((parsed * schedRate).toFixed(2));
+  };
 
   useEffect(() => {
     if (!showContacts) return;
@@ -119,11 +141,29 @@ export default function SchedulePage({
                 {!addrValid && <div style={{fontSize:11,color:'var(--err,#ef4444)',marginTop:4}}>Not a valid address (must start with 0x, 42 characters)</div>}
               </div>
               <div>
-                <div className="ap-label">Amount (USDC)</div>
-                <input className="ap-input" style={{marginBottom:0,borderColor:insufficientBalance?'var(--err,#ef4444)':undefined}} type="number" placeholder="0.00" value={newSched.amount} onChange={e=>setNewSched(s=>({...s,amount:e.target.value}))}/>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                  <div className="ap-label">Amount ({inputMode==='usdc'?'USDC':schedCurrency||'USDC'})</div>
+                  {newSched.country && schedCurrency && schedRate && (
+                    <button type="button" onClick={()=>setInputMode(m=>m==='usdc'?'local':'usdc')} style={{background:'var(--acd)',border:'none',borderRadius:8,padding:'3px 8px',fontSize:10,fontWeight:600,color:'var(--ac)',cursor:'pointer',display:'flex',alignItems:'center',gap:3,marginBottom:4}}>
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                      {inputMode==='usdc'?schedCurrency:'USDC'}
+                    </button>
+                  )}
+                </div>
+                {inputMode==='usdc' ? (
+                  <>
+                    <input className="ap-input" style={{marginBottom:0,borderColor:insufficientBalance?'var(--err,#ef4444)':undefined}} type="number" placeholder="0.00" value={newSched.amount} onChange={e=>handleUsdcAmtChange(e.target.value)}/>
+                    {schedRate && newSched.amount && parseFloat(newSched.amount)>0 && <div style={{fontSize:11,color:'var(--tx3)',marginTop:3}}>= {(parseFloat(newSched.amount)*schedRate).toLocaleString('en',{maximumFractionDigits:2})} {schedCurrency}</div>}
+                  </>
+                ) : (
+                  <>
+                    <input className="ap-input" style={{marginBottom:0,borderColor:insufficientBalance?'var(--err,#ef4444)':undefined}} type="number" placeholder="0.00" value={localAmt} onChange={e=>handleLocalAmtChange(e.target.value)}/>
+                    {newSched.amount && parseFloat(newSched.amount)>0 && <div style={{fontSize:11,color:'var(--tx3)',marginTop:3}}>= {newSched.amount} USDC</div>}
+                  </>
+                )}
                 {insufficientBalance && <div style={{fontSize:11,color:'var(--err,#ef4444)',marginTop:4}}>Exceeds available balance</div>}
               </div>
-              <div><div className="ap-label">Country</div><CountrySelect value={newSched.country} onChange={v=>setNewSched(s=>({...s,country:v}))}/></div>
+              <div><div className="ap-label">Country</div><CountrySelect value={newSched.country} onChange={v=>{setNewSched(s=>({...s,country:v}));setInputMode('usdc');setLocalAmt('');}}/></div>
               <div><div className="ap-label">Release Date</div><input className="ap-input" style={{marginBottom:0}} type="date" value={newSched.next||''} onChange={e=>setNewSched(s=>({...s,next:e.target.value}))} min={new Date(Date.now()+5*60000).toISOString().slice(0,10)}/></div>
             </div>
             <div style={{marginBottom:6}}>
@@ -148,7 +188,7 @@ export default function SchedulePage({
               </div>
               <div style={{display:'flex',justifyContent:'space-between',marginBottom:8,fontSize:13}}>
                 <span style={{color:'var(--tx3)'}}>Amount</span>
-                <span style={{fontWeight:700,color:'var(--tx1)'}}>{newSched.amount} USDC</span>
+                <span style={{fontWeight:700,color:'var(--tx1)'}}>{newSched.amount} USDC{schedRate && newSched.amount && parseFloat(newSched.amount)>0 ? ` (${inputMode==='local'&&localAmt?parseFloat(localAmt).toLocaleString('en',{maximumFractionDigits:2}):(parseFloat(newSched.amount)*schedRate).toLocaleString('en',{maximumFractionDigits:2})} ${schedCurrency})`:''}</span>
               </div>
               <div style={{display:'flex',justifyContent:'space-between',marginBottom:8,fontSize:13}}>
                 <span style={{color:'var(--tx3)'}}>Country</span>

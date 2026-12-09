@@ -31,7 +31,7 @@ export function PendingScheduledList(){
 
   const load=React.useCallback(async()=>{
     setLoading(true);setErr(null);
-    const urls=[ARC_RPC_FALLBACK,ARC_RPC_FALLBACK2,ARC_RPC_FALLBACK3];
+    const urls=[ARC_RPC_FALLBACK2,ARC_RPC_FALLBACK3,ARC_RPC_FALLBACK];
     let provider=null,lastErr=null;
     for(const url of urls){
       try{

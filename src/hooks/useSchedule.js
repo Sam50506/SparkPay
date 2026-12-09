@@ -1,14 +1,15 @@
 import { useCallback } from 'react';
 import { ethers } from 'ethers';
-import { SCHED_ADDR, ARC_CHAIN_ID, ARC_RPC_FALLBACK, sbFetch, awaitReceipt } from '../config';
+import { SCHED_ADDR, ARC_CHAIN_ID, ARC_RPC_FALLBACK2, sbFetch, awaitReceipt, fetchArcGasPrice } from '../config';
 import { lsSave, ls } from '../config';
+import { getWalletProvider } from './getWalletProvider';
 
 /* Standalone read-only provider — never touches BrowserProvider, so it
    cannot trigger the "could not coalesce error" that ethers v6 throws
    when the testnet returns inconsistent network metadata. */
 const readRpc = () => {
   const net = ethers.Network.from({ name: 'arc-testnet', chainId: ARC_CHAIN_ID });
-  return new ethers.JsonRpcProvider(ARC_RPC_FALLBACK, net, { staticNetwork: net });
+  return new ethers.JsonRpcProvider(ARC_RPC_FALLBACK2, net, { staticNetwork: net });
 };
 
 export const SCHED_ABI = [
@@ -23,7 +24,7 @@ export const SCHED_ABI = [
   'function getUserPayments(address user) external view returns (uint256[])'
 ];
 
-export function useSchedule({ signer, address, newSched, setNewSched, setLoading, setStatus, setTxns, refreshBal }) {
+export function useSchedule({ signer, address, walletName, newSched, setNewSched, setLoading, setStatus, setTxns, refreshBal }) {
 
   const handleSchedule = useCallback(async () => {
     const [sy,sm,sd]=newSched.next.split('-').map(Number);const [sh,smin]=(newSched.time||'12:00').split(':').map(Number);const releaseTimeCheck=Math.floor(new Date(sy,sm-1,sd,sh,smin,0).getTime()/1000);
@@ -41,15 +42,33 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
     let tx;
     try {
       const amt = ethers.parseUnits(newSched.amount, 18);
-      const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
       setStatus({ type: 'info', msg: 'Locking USDC in escrow...' });
 
-      tx = await sched.schedule(
+      /* Bypass ethers v6 BrowserProvider/Signer — send directly via MetaMask
+         to avoid staticNetwork interference causing error 4100. */
+      const eth = getWalletProvider(walletName);
+      if (!eth) { setStatus({ type: 'error', msg: 'Wallet not found. Please reconnect.' }); setLoading(false); return; }
+      const accts = await eth.request({ method: 'eth_requestAccounts' });
+      const fromAddr = accts[0];
+      const iface = new ethers.Interface(SCHED_ABI);
+      const data = iface.encodeFunctionData('schedule', [
         ethers.getAddress(newSched.addr.trim()),
         releaseTime,
-        newSched.country || '',
-        { value: amt, gasLimit: 200000 }
-      );
+        newSched.country || ''
+      ]);
+      const gasPrice = await fetchArcGasPrice();
+      const txHash = await eth.request({
+        method: 'eth_sendTransaction',
+        params: [{
+          from: fromAddr,
+          to: SCHED_ADDR,
+          value: '0x' + amt.toString(16),
+          data: data,
+          gas: '0x30d40',
+          gasPrice: '0x' + gasPrice.toString(16)
+        }]
+      });
+      tx = { hash: txHash };
       setStatus({ type: 'info', msg: 'Transaction submitted! Waiting for confirmation...' });
 
       const finalizeSchedule = async () => {
@@ -153,17 +172,29 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       setStatus({ type: 'error', msg });
     }
     setLoading(false);
-  }, [signer, address, newSched, setNewSched, setLoading, setStatus, setTxns, refreshBal]);
+  }, [signer, address, walletName, newSched, setNewSched, setLoading, setStatus, setTxns, refreshBal]);
 
   const handleExecute = useCallback(async (id) => {
-    if (!signer) return;
+    const eth = getWalletProvider(walletName);
+    if (!eth || !address) { setStatus({ type: 'error', msg: 'Wallet not found. Please reconnect.' }); return; }
     setLoading(true);
     try {
-      const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
-      const tx = await sched.execute(id);
-      await tx.wait();
+      const accts = await eth.request({ method: 'eth_requestAccounts' });
+      const fromAddr = accts[0];
+      const iface = new ethers.Interface(SCHED_ABI);
+      const data = iface.encodeFunctionData('execute', [id]);
+      const gasPrice = await fetchArcGasPrice();
+      const txHash = await eth.request({
+        method: 'eth_sendTransaction',
+        params: [{ from: fromAddr, to: SCHED_ADDR, data: data, gas: '0x30d40', gasPrice: '0x' + gasPrice.toString(16) }]
+      });
+      const rp = readRpc();
+      await Promise.race([
+        rp.waitForTransaction(txHash, 1, 30000),
+        new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 30000))
+      ]).catch(() => {});
       const execData = ls('arc_sched_exec_' + address, {});
-      execData[id] = { hash: tx.hash, ts: Math.floor(Date.now() / 1000) };
+      execData[id] = { hash: txHash, ts: Math.floor(Date.now() / 1000) };
       lsSave('arc_sched_exec_' + address, execData);
       setStatus({ type: 'success', msg: 'Payment released successfully!' });
     } catch (e) {
@@ -178,16 +209,32 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       setStatus({ type: 'error', msg: cleanErr(e) });
     }
     setLoading(false);
-  }, [signer, address, setLoading, setStatus]);
+  }, [address, walletName, setLoading, setStatus]);
 
   const handleCancelSched = useCallback(async (id) => {
-    if (!signer) return;
+    const eth = getWalletProvider(walletName);
+    if (!eth || !address) { setStatus({ type: 'error', msg: 'Wallet not found. Please reconnect.' }); return; }
     setLoading(true);
     try {
-      const sched = new ethers.Contract(SCHED_ADDR, SCHED_ABI, signer);
-      const payment = await sched.getPayment(id);
-      const tx = await sched.cancel(id);
-      await tx.wait();
+      // Read payment data from RPC (read-only, no wallet needed)
+      const rp = readRpc();
+      const schedContract = new ethers.Contract(SCHED_ADDR, SCHED_ABI, rp);
+      const payment = await schedContract.getPayment(id);
+
+      // Send cancel via correct wallet
+      const accts = await eth.request({ method: 'eth_requestAccounts' });
+      const fromAddr = accts[0];
+      const iface = new ethers.Interface(SCHED_ABI);
+      const data = iface.encodeFunctionData('cancel', [id]);
+      const gasPrice = await fetchArcGasPrice();
+      const txHash = await eth.request({
+        method: 'eth_sendTransaction',
+        params: [{ from: fromAddr, to: SCHED_ADDR, data: data, gas: '0x30d40', gasPrice: '0x' + gasPrice.toString(16) }]
+      });
+      await Promise.race([
+        rp.waitForTransaction(txHash, 1, 30000),
+        new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 30000))
+      ]).catch(() => {});
       setTxns(prev => {
         const updated = prev.map(t =>
           t.type === 'scheduled' &&
@@ -213,7 +260,7 @@ export function useSchedule({ signer, address, newSched, setNewSched, setLoading
       setStatus({ type: 'error', msg: cleanErr(e) });
     }
     setLoading(false);
-  }, [signer, address, setLoading, setStatus, setTxns, refreshBal]);
+  }, [address, walletName, setLoading, setStatus, setTxns, refreshBal]);
 
   return { handleSchedule, handleExecute, handleCancelSched };
 }

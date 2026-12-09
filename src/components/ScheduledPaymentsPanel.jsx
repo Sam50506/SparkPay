@@ -128,7 +128,7 @@ export function OnChainSchedules({address,provider,signer,schedAddr,schedAbi,onE
     // try each known endpoint in turn before falling back to the wallet's
     // own provider as a last resort. Writes still go through the wallet
     // provider elsewhere - only these background reads changed.
-    const rpcUrls=[ARC_RPC_FALLBACK,ARC_RPC_FALLBACK2,ARC_RPC_FALLBACK3];
+    const rpcUrls=[ARC_RPC_FALLBACK2,ARC_RPC_FALLBACK3,ARC_RPC_FALLBACK];
     let results=null,lastErr=null;
     for(const url of rpcUrls){
       try{

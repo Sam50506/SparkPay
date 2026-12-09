@@ -9,6 +9,7 @@ import { ManualExecute } from './admin/ManualExecute';
 import { PendingScheduledList } from './admin/PendingScheduledList';
 import { FailedTxns } from './admin/FailedTxns';
 import { Diagnostics } from './admin/Diagnostics';
+import { SupportRequests } from './admin/SupportRequests';
 export { ScheduledRequests, ManualExecute, FailedTxns, Diagnostics };
 
 /* ---------- Theme ---------- */
@@ -67,6 +68,7 @@ const IC = {
   Monitor: ()=><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>,
   Diag: ()=><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
   Chevron: ()=><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>,
+  Support: ()=><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
   Passkey: ()=><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 2a4 4 0 0 0-4 4v2a4 4 0 0 0 8 0V6a4 4 0 0 0-4-4z"/><path d="M6 11v2a6 6 0 0 0 12 0v-2"/><path d="M12 17v4"/></svg>,
 };
 
@@ -310,6 +312,7 @@ if(!pkAuthed&&webauthnSupported){
     {id:'requests', label:'Requests', icon:IC.Requests},
     {id:'diagnostics', label:'Diagnostics', icon:IC.Diag},
     {id:'monitoring', label:'Monitoring', icon:IC.Monitor},
+    {id:'support', label:'Support', icon:IC.Support},
   ];
 
 return(
@@ -458,6 +461,15 @@ return(
           <Section icon={<IC.Monitor/>} title="Failed Transactions">
             <Card>
               <FailedTxns/>
+            </Card>
+          </Section>
+        </div>}
+
+        {/* Support */}
+        {activeSection==='support'&&<div className="sp-fade">
+          <Section icon={<IC.Support/>} title="Support Requests">
+            <Card title="Help Requests" subtitle="Review user support requests. Click Respond to open Gmail with the user's email pre-filled.">
+              <SupportRequests/>
             </Card>
           </Section>
         </div>}

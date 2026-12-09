@@ -3,6 +3,7 @@ import { ethers } from 'ethers';
 import { EthereumProvider } from '@walletconnect/ethereum-provider';
 import { ARC_CHAIN_ID, ARC_CHAIN_HEX, ARC_RPC, ARC_RPC_FALLBACK, WC_ID } from '../config';
 import { short, requestNotifPermission, lsSave, getProvider } from '../config';
+import { setWalletProvider, clearWalletProvider, getWalletProvider } from './getWalletProvider';
 
 /* Static network object — prevents ethers v6 from re-detecting the
    network on every RPC call, which causes "could not coalesce error"
@@ -26,7 +27,15 @@ export function useWallet({ setStatus }) {
 
   const doDisconnect = useCallback(() => {
     if (wcProvRef.current) { wcProvRef.current.disconnect(); wcProvRef.current = null; }
-    try { if (window.ethereum) window.ethereum.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] }); } catch {}
+    // Revoke on the ACTUAL provider that was connected, not just window.ethereum.
+    // OKX (and other wallets) inject their own object (window.okxwallet) separate
+    // from window.ethereum, so revoking only window.ethereum never un-authorizes
+    // them — next "Connect" silently reconnects with no approval prompt.
+    try {
+      const eth = getWalletProvider(walletName) || window.ethereum;
+      if (eth) eth.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] });
+    } catch {}
+    clearWalletProvider();
     setProvider(null);
     setSigner(null);
     setAddress('');
@@ -35,7 +44,7 @@ export function useWallet({ setStatus }) {
     setBalance('0.00');
     setIsResumed(false);
     lsSave('arc_session', null);
-  }, [setStatus]);
+  }, [setStatus, walletName]);
 
   useEffect(() => {
     if (!window.ethereum) return;
@@ -60,7 +69,7 @@ export function useWallet({ setStatus }) {
   const refreshBal = useCallback(async () => {
     if (!address) return;
     try {
-      const rp = new ethers.JsonRpcProvider(ARC_RPC_FALLBACK, { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
+      const rp = new ethers.JsonRpcProvider('https://arc-testnet.drpc.org', { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
       const b = await rp.getBalance(address);
       setBalance(parseFloat(ethers.formatUnits(b, 18)).toFixed(2));
     } catch {}
@@ -70,7 +79,7 @@ export function useWallet({ setStatus }) {
     chainId: ARC_CHAIN_HEX,
     chainName: 'Arc Testnet',
     nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 },
-    rpcUrls: [ARC_RPC || ARC_RPC_FALLBACK],
+    rpcUrls: ['https://arc-testnet.drpc.org', ARC_RPC || ARC_RPC_FALLBACK, 'https://5042002.rpc.thirdweb.com'],
     blockExplorerUrls: ['https://testnet.arcscan.app'],
     ...p
   });
@@ -84,7 +93,7 @@ export function useWallet({ setStatus }) {
         try {
           await eth.request({ method: 'wallet_addEthereumChain', params: [addArc({})] });
         } catch (ae) {
-          setStatus({ type: 'error', msg: 'Please add Arc Testnet manually in your wallet settings. Chain ID: 5042002, RPC: https://rpc.testnet.arc.io' });
+          setStatus({ type: 'error', msg: 'Please add Arc Testnet manually in your wallet settings. Chain ID: 5042002, RPC: https://arc-testnet.drpc.org' });
           throw ae;
         }
       } else throw e;
@@ -95,6 +104,14 @@ export function useWallet({ setStatus }) {
     bp.pollingInterval = 800;
     const s = await bp.getSigner();
     const addr = await s.getAddress();
+    // Sign-in step: ask the wallet to sign a message proving ownership of
+    // this address, same pattern most wallet apps use after connecting.
+    // Pure message signing — no gas, no transaction.
+    setStatus({ type: 'info', msg: 'Check your wallet to sign in...' });
+    const message = 'Welcome to SparkPay!\n\nSign this message to verify you own this wallet. '
+      + 'This will not trigger a blockchain transaction or cost any gas.\n\n'
+      + 'Wallet: ' + addr + '\nTimestamp: ' + new Date().toISOString();
+    await s.signMessage(message);
     setProvider(bp);
     setSigner(s);
     setAddress(addr);
@@ -109,18 +126,30 @@ export function useWallet({ setStatus }) {
       const eth = provObj || (window.okxwallet && (type === 'OKX Wallet' || provObj?.isOkxWallet || provObj?.isOKExWallet) ? window.okxwallet : null) || await getProvider();
       if (!eth) { setStatus({ type: 'error', msg: 'No wallet found. Install MetaMask.' }); return; }
       await eth.request({ method: 'eth_requestAccounts' });
-      const bp = new ethers.BrowserProvider(eth, arcStaticNetwork);
       await ensureArc(eth);
+      // MetaMask grants dApp access per-network. After switching to Arc,
+      // we must re-request permissions so the site is approved for this chain.
+      // wallet_requestPermissions is the correct method (not eth_requestAccounts).
+      try {
+        await eth.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+      } catch (_) {
+        // Some wallets don't support wallet_requestPermissions — fall back
+        await eth.request({ method: 'eth_requestAccounts' });
+      }
+      const bp = new ethers.BrowserProvider(eth, arcStaticNetwork);
       let name = 'Browser Wallet';
       if (eth.isMises || (window.mises?.ethereum === eth)) name = 'Mises';
       else if (eth.isMetaMask && !eth.isBraveWallet) name = 'MetaMask';
       else if (eth.isBraveWallet) name = 'Brave';
       else if (eth.isCoinbaseWallet) name = 'Coinbase';
       else if (eth.isOkxWallet || eth.isOKExWallet) name = 'OKX';
+      setWalletProvider(eth, name);
       setWalletName(name);
       await finaliseConnect(bp);
     } catch (e) {
-      setStatus({ type: 'error', msg: e.message || 'Connection failed' });
+      clearWalletProvider();
+      setWalletName('');
+      setStatus({ type: 'error', msg: e.code === 4001 || e.code === 'ACTION_REJECTED' ? 'Signature declined. Connect again and approve the sign-in message to continue.' : (e.message || 'Connection failed') });
     }
   };
 
@@ -183,7 +212,9 @@ export function useWallet({ setStatus }) {
       setWalletName('WalletConnect');
       await finaliseConnect(bp);
     } catch (e) {
-      setStatus({ type: 'error', msg: e.message || 'WalletConnect failed' });
+      if (wcProvRef.current) { try { wcProvRef.current.disconnect(); } catch {} wcProvRef.current = null; }
+      setWalletName('');
+      setStatus({ type: 'error', msg: e.code === 4001 || e.code === 'ACTION_REJECTED' ? 'Signature declined. Connect again and approve the sign-in message to continue.' : (e.message || 'WalletConnect failed') });
     }
   };
 

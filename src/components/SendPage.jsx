@@ -6,11 +6,13 @@ import QRScanner from './QRScanner';
 
 export default function SendPage({
   contacts, sendAmt, setSendAmt, sendTo, setSendTo,
-  sendCtry, setSendCtry, convertedVal,
+  sendCtry, setSendCtry, convertedVal, sendRate, sendCurrency,
   showScanner, setShowScanner, handleSendReview, loading
 }) {
   const [showContactsPicker, setShowContactsPicker] = useState(false);
   const [contactSearch, setContactSearch] = useState('');
+  const [inputMode, setInputMode] = useState('usdc'); // 'usdc' or 'local'
+  const [localAmt, setLocalAmt] = useState('');
   const contactsPickerRef = useRef(null);
 
   useEffect(() => {
@@ -23,6 +25,59 @@ export default function SendPage({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showContactsPicker]);
+
+  // When user types local currency, convert to USDC
+  const handleLocalAmtChange = (val) => {
+    setLocalAmt(val);
+    if (!val || !sendRate) {
+      setSendAmt('');
+      return;
+    }
+    const parsed = parseFloat(val);
+    if (isNaN(parsed) || parsed <= 0) {
+      setSendAmt('');
+      return;
+    }
+    const usdc = parsed / sendRate;
+    setSendAmt(usdc < 0.01 ? usdc.toFixed(6) : usdc.toFixed(2));
+  };
+
+  // When user types USDC and we have a rate, compute local for display
+  const handleUsdcAmtChange = (val) => {
+    setSendAmt(val);
+    if (!val || !sendRate) {
+      setLocalAmt('');
+      return;
+    }
+    const parsed = parseFloat(val);
+    if (isNaN(parsed) || parsed <= 0) {
+      setLocalAmt('');
+      return;
+    }
+    setLocalAmt((parsed * sendRate).toFixed(2));
+  };
+
+  // When country changes, recalc local amount from current USDC
+  useEffect(() => {
+    if (inputMode === 'usdc' && sendAmt && sendRate) {
+      const parsed = parseFloat(sendAmt);
+      if (!isNaN(parsed) && parsed > 0) {
+        setLocalAmt((parsed * sendRate).toFixed(2));
+      }
+    } else if (inputMode === 'local' && localAmt && sendRate) {
+      const parsed = parseFloat(localAmt);
+      if (!isNaN(parsed) && parsed > 0) {
+        const usdc = parsed / sendRate;
+        setSendAmt(usdc < 0.01 ? usdc.toFixed(6) : usdc.toFixed(2));
+      }
+    }
+  }, [sendCtry, sendRate]);
+
+  const toggleMode = () => {
+    if (!sendCtry || !sendCurrency || !sendRate) return;
+    setInputMode(prev => prev === 'usdc' ? 'local' : 'usdc');
+  };
+
   const filteredC = (contacts||[]).filter(c =>
     c.address?.toLowerCase().includes(sendTo.toLowerCase()) ||
     c.name?.toLowerCase().includes(sendTo.toLowerCase())
@@ -32,29 +87,65 @@ export default function SendPage({
     <>
       <div className="ap-send-card">
         <div className="ap-send-panel">
-          <div className="ap-send-lbl">You Send</div>
-          <div className="ap-send-row">
-            <input className="ap-amount-input" type="number" min="0" placeholder="0.00" value={sendAmt} onChange={e=>setSendAmt(e.target.value)}/>
-            <div className="ap-token-pill">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="var(--ac)" strokeWidth="2"/><line x1="12" y1="6" x2="12" y2="8.5" stroke="var(--ac)" strokeWidth="2" strokeLinecap="round"/><path d="M15.5 9.5H9.5a2 2 0 0 0 0 4H13a2 2 0 0 1 0 4H8" stroke="var(--ac)" strokeWidth="2" strokeLinecap="round"/><line x1="12" y1="17.5" x2="12" y2="20" stroke="var(--ac)" strokeWidth="2" strokeLinecap="round"/></svg>
-              USDC
-            </div>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+            <div className="ap-send-lbl">You Send</div>
+            {sendCtry && sendCurrency && sendRate && (
+              <button
+                type="button"
+                onClick={toggleMode}
+                style={{
+                  background:'var(--acd)',border:'none',borderRadius:8,padding:'4px 10px',
+                  fontSize:11,fontWeight:600,color:'var(--ac)',cursor:'pointer',
+                  display:'flex',alignItems:'center',gap:4
+                }}
+                title={inputMode==='usdc'?'Switch to enter in '+sendCurrency:'Switch to enter in USDC'}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                {inputMode==='usdc' ? sendCurrency : 'USDC'}
+              </button>
+            )}
           </div>
-          {sendAmt&&<div style={{fontSize:12,color:'var(--tx3)',marginTop:8}}>${parseFloat(sendAmt)||0} USD</div>}
+          {inputMode === 'usdc' ? (
+            <>
+              <div className="ap-send-row">
+                <input className="ap-amount-input" type="number" min="0" step="any" placeholder="0.00" value={sendAmt} onChange={e=>handleUsdcAmtChange(e.target.value)}/>
+                <div className="ap-token-pill">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="var(--ac)" strokeWidth="2"/><line x1="12" y1="6" x2="12" y2="8.5" stroke="var(--ac)" strokeWidth="2" strokeLinecap="round"/><path d="M15.5 9.5H9.5a2 2 0 0 0 0 4H13a2 2 0 0 1 0 4H8" stroke="var(--ac)" strokeWidth="2" strokeLinecap="round"/><line x1="12" y1="17.5" x2="12" y2="20" stroke="var(--ac)" strokeWidth="2" strokeLinecap="round"/></svg>
+                  USDC
+                </div>
+              </div>
+              {sendAmt&&<div style={{fontSize:12,color:'var(--tx3)',marginTop:8}}>${parseFloat(sendAmt)||0} USD</div>}
+            </>
+          ) : (
+            <>
+              <div className="ap-send-row">
+                <input className="ap-amount-input" type="number" min="0" step="any" placeholder="0.00" value={localAmt} onChange={e=>handleLocalAmtChange(e.target.value)}/>
+                <div className="ap-token-pill">{sendCurrency}</div>
+              </div>
+              {sendAmt && <div style={{fontSize:12,color:'var(--tx3)',marginTop:8}}>= {parseFloat(sendAmt)||0} USDC (${parseFloat(sendAmt)||0} USD)</div>}
+            </>
+          )}
         </div>
         <div className="ap-recv-divider"><div className="ap-recv-icon"><IC.ArrowDown/></div></div>
         <div className="ap-send-panel recv">
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:14,gap:12}}>
             <div className="ap-send-lbl" style={{marginBottom:0}}>They Receive <span style={{fontWeight:400,textTransform:'none',letterSpacing:0,color:'var(--tx3)',fontSize:10}}>(Optional)</span></div>
-            <CountrySelect value={sendCtry} onChange={v=>setSendCtry(v)}/>
+            <CountrySelect value={sendCtry} onChange={v=>{setSendCtry(v);setInputMode('usdc');setLocalAmt('');}}/>
           </div>
-          {convertedVal
-            ? <>
-                <div className="ap-conv-amount">{convertedVal} {CURRENCY[sendCtry]}</div>
-                <div className="ap-conv-rate">1 USDC = {/* rate shown via convertedVal */} {CURRENCY[sendCtry]}</div>
+          {sendCtry && sendRate ? (
+            (sendAmt && parseFloat(sendAmt) > 0) ? (
+              <>
+                <div className="ap-conv-amount">{inputMode === 'local' && localAmt ? parseFloat(localAmt).toLocaleString('en',{maximumFractionDigits:2}) : convertedVal} {sendCurrency}</div>
+                <div className="ap-conv-rate">1 USDC = {sendRate.toLocaleString('en',{maximumFractionDigits:2})} {sendCurrency}</div>
               </>
-            : <div style={{fontSize:13,color:'var(--tx3)'}}>{sendCtry?'Enter an amount above to see the conversion':'Select a destination country to see conversion estimate'}</div>
-          }
+            ) : (
+              <div style={{fontSize:13,color:'var(--tx3)'}}>Enter an amount to see the conversion</div>
+            )
+          ) : sendCtry ? (
+            <div style={{fontSize:13,color:'var(--tx3)'}}>Exchange rate unavailable for this country</div>
+          ) : (
+            <div style={{fontSize:13,color:'var(--tx3)'}}>Select a destination country to see conversion estimate</div>
+          )}
         </div>
       </div>
       <div className="ap-card" style={{marginBottom:0}}>

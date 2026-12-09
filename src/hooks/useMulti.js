@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ethers } from 'ethers';
-import { ARC_RPC, ARC_RPC_FALLBACK, ARC_CHAIN_ID, REMIT_ADDR, lsSave, awaitReceipt } from '../config';
+import { ARC_RPC, ARC_RPC_FALLBACK2, ARC_RPC_FALLBACK, ARC_CHAIN_ID, REMIT_ADDR, lsSave, awaitReceipt } from '../config';
 
 export function useMulti({ signer, address, walletName, setStatus, setLoading, setTxns, awardCashback, refreshBal, cleanErr, setConfirmData, setConfirmAction, setShowConfirm, setShowWalletPrompt, getC }) {
   const [multi, setMulti] = useState([{ addr: '', amount: '', country: '' }]);
@@ -21,7 +21,7 @@ export function useMulti({ signer, address, walletName, setStatus, setLoading, s
       // recipients directly via native value, matching the rest of the app
       // (single-send, ScheduledPayment) rather than treating it as a separate ERC20.
       setStatus({ type: 'info', msg: 'Estimating gas...' });
-      const rp = new ethers.JsonRpcProvider(ARC_RPC || ARC_RPC_FALLBACK, { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
+      const rp = new ethers.JsonRpcProvider(ARC_RPC_FALLBACK2 || ARC_RPC || ARC_RPC_FALLBACK, { name: 'Arc Testnet', chainId: ARC_CHAIN_ID });
       const iface = new ethers.Interface(['function batchSend(address[] recipients, uint256[] amounts, string[] countries) payable']);
       const data = iface.encodeFunctionData('batchSend', [recipients, amounts, countries]);
       let gasLimit = 300000;

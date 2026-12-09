@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import * as XLSX from 'xlsx';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf';
+import { getCurrencyForCountry } from '../config';
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 const MS_COUNTRIES=['Afghanistan','Albania','Algeria','Argentina','Armenia','Australia','Austria','Azerbaijan','Bahamas','Bahrain','Bangladesh','Belarus','Belgium','Belize','Benin','Bhutan','Bolivia','Bosnia and Herzegovina','Botswana','Brazil','Brunei','Bulgaria','Burkina Faso','Burundi','Cambodia','Cameroon','Canada','Chad','Chile','China','Colombia','Costa Rica','Croatia','Cuba','Cyprus','Czech Republic','Denmark','Dominican Republic','Ecuador','Egypt','El Salvador','Estonia','Ethiopia','Fiji','Finland','France','Gabon','Gambia','Georgia','Germany','Ghana','Greece','Guatemala','Guinea','Haiti','Honduras','Hong Kong','Hungary','Iceland','India','Indonesia','Iran','Iraq','Ireland','Israel','Italy','Ivory Coast','Jamaica','Japan','Jordan','Kazakhstan','Kenya','Kuwait','Kyrgyzstan','Laos','Latvia','Lebanon','Lesotho','Liberia','Libya','Lithuania','Luxembourg','Madagascar','Malawi','Malaysia','Maldives','Mali','Malta','Mauritania','Mauritius','Mexico','Moldova','Mongolia','Montenegro','Morocco','Mozambique','Myanmar','Namibia','Nepal','Netherlands','New Zealand','Nicaragua','Niger','Nigeria','North Macedonia','Norway','Oman','Pakistan','Panama','Papua New Guinea','Paraguay','Peru','Philippines','Poland','Portugal','Qatar','Romania','Russia','Rwanda','Saudi Arabia','Senegal','Serbia','Singapore','Slovakia','Slovenia','Somalia','South Africa','South Korea','South Sudan','Spain','Sri Lanka','Sudan','Sweden','Switzerland','Syria','Taiwan','Tajikistan','Tanzania','Thailand','Togo','Tunisia','Turkey','Turkmenistan','Uganda','Ukraine','United Arab Emirates','United Kingdom','United States','Uruguay','Uzbekistan','Venezuela','Vietnam','Yemen','Zambia','Zimbabwe'];
@@ -34,7 +35,7 @@ function CountrySelect({ value, onChange }) {
   );
 }
 
-export default function MultiSend({ multi, setMulti, loading, handleMultiReview, contacts }) {
+export default function MultiSend({ multi, setMulti, loading, handleMultiReview, contacts, rates }) {
   const fileRef = useRef(null);
   const rowRefs = useRef({});
   const [fileError, setFileError] = React.useState(null);
@@ -44,6 +45,40 @@ export default function MultiSend({ multi, setMulti, loading, handleMultiReview,
   const [showContactsPicker, setShowContactsPicker] = React.useState(false);
   const [contactSearch, setContactSearch] = React.useState('');
   const [selectedContactIds, setSelectedContactIds] = React.useState(new Set());
+  const [convertingRows, setConvertingRows] = React.useState({});
+
+  const animateConversion = React.useCallback((indices, rows, direction) => {
+    if (!rates) return rows;
+    const toAnimate = {};
+    const updated = rows.map((r, i) => {
+      if (!indices.includes(i)) return r;
+      const cur = getCurrencyForCountry(r.country);
+      const rate = cur && rates ? rates[cur] : null;
+      if (!rate || !r.amount) return r;
+      toAnimate[i] = direction === 'toLocal' ? `Converting to ${cur}...` : 'Converting to USDC...';
+      return r;
+    });
+    if (Object.keys(toAnimate).length === 0) return rows;
+    setConvertingRows(toAnimate);
+    const delay = Math.min(1500, 400 + indices.length * 100);
+    setTimeout(() => {
+      setMulti(prev => prev.map((r, i) => {
+        if (!toAnimate[i]) return r;
+        const cur = getCurrencyForCountry(r.country);
+        const rate = cur && rates ? rates[cur] : null;
+        if (!rate) return r;
+        if (direction === 'toLocal') {
+          const lv = r.amount ? (parseFloat(r.amount) * rate).toFixed(2) : '';
+          return { ...r, localAmt: lv };
+        } else {
+          const uv = r.localAmt ? (parseFloat(r.localAmt) / rate).toFixed(6) : '';
+          return { ...r, amount: uv };
+        }
+      }));
+      setConvertingRows({});
+    }, delay);
+    return updated;
+  }, [rates, setMulti]);
 
   const toggleContactSelect = (id) => {
     setSelectedContactIds(prev => {
@@ -130,6 +165,8 @@ export default function MultiSend({ multi, setMulti, loading, handleMultiReview,
           }
           if (parsed.length > 0) {
             setMulti(parsed);
+            const countryIdxs = parsed.map((r, i) => r.country ? i : -1).filter(i => i >= 0);
+            if (countryIdxs.length > 0) setTimeout(() => animateConversion(countryIdxs, parsed, 'toLocal'), 100);
             setFileWarning(skipped.length > 0 ? { total: parsed.length + skipped.length, valid: parsed.length, items: skipped } : null);
           } else {
             setMulti([]);
@@ -214,6 +251,8 @@ export default function MultiSend({ multi, setMulti, loading, handleMultiReview,
           console.log('Parsed:', parsed.length, 'Skipped:', skipped.length, 'Total:', trueTotal, skipped);
           if (parsed.length > 0) {
             setMulti(parsed);
+            const countryIdxs = parsed.map((r, i) => r.country ? i : -1).filter(i => i >= 0);
+            if (countryIdxs.length > 0) setTimeout(() => animateConversion(countryIdxs, parsed, 'toLocal'), 100);
             setFileWarning(skipped.length > 0 ? { total: null, valid: parsed.length, items: skipped } : null);
           } else {
             setMulti([]);
@@ -252,6 +291,8 @@ export default function MultiSend({ multi, setMulti, loading, handleMultiReview,
         }
         if (parsed.length > 0) {
           setMulti(parsed);
+          const countryIdxs = parsed.map((r, i) => r.country ? i : -1).filter(i => i >= 0);
+          if (countryIdxs.length > 0) setTimeout(() => animateConversion(countryIdxs, parsed, 'toLocal'), 100);
           setFileWarning(skipped.length > 0 ? { total: parsed.length + skipped.length, valid: parsed.length, items: skipped } : null);
         } else {
           setMulti([]);
@@ -406,16 +447,61 @@ export default function MultiSend({ multi, setMulti, loading, handleMultiReview,
               />
             </div>
             <div style={{ flex: 1 }}>
-              {i === 0 && <div className="ap-label">Amount</div>}
+              {i === 0 && <div className="ap-label">USDC</div>}
               <input
                 className="ap-input"
                 style={{ marginBottom: 0 }}
                 type="number"
                 placeholder="0.00"
                 value={r.amount}
-                onChange={e => { const v = e.target.value; setMulti(p => p.map((x, j) => j === i ? { ...x, amount: v } : x)); }}
+                onChange={e => {
+                  const v = e.target.value;
+                  setMulti(p => p.map((x, j) => {
+                    if (j !== i) return x;
+                    const cur = getCurrencyForCountry(x.country);
+                    const rate = cur && rates ? rates[cur] : null;
+                    const lv = (rate && v) ? (parseFloat(v) * rate).toFixed(2) : '';
+                    return { ...x, amount: v, localAmt: lv };
+                  }));
+                }}
               />
             </div>
+            {(() => {
+              const cur = getCurrencyForCountry(r.country);
+              const rate = cur && rates ? rates[cur] : null;
+              if (!rate) return null;
+              return (<>
+                <div style={{ display:'flex', alignItems:'center', alignSelf: i === 0 ? 'flex-end' : 'center', paddingBottom: i === 0 ? 0 : 0, marginTop: i === 0 ? 22 : 0 }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tx3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{opacity:0.5}}>
+                    <path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/>
+                  </svg>
+                </div>
+                <div style={{ flex: 1, position: 'relative' }}>
+                  {i === 0 && <div className="ap-label">{cur}</div>}
+                  <input
+                    className="ap-input"
+                    style={{ marginBottom: 0, opacity: convertingRows[i] ? 0.3 : 1 }}
+                    type="number"
+                    placeholder="0.00"
+                    value={r.localAmt || ''}
+                    disabled={!!convertingRows[i]}
+                    onChange={e => {
+                      const v = e.target.value;
+                      setMulti(p => p.map((x, j) => {
+                        if (j !== i) return x;
+                        const usdc = (v && rate) ? (parseFloat(v) / rate).toFixed(6) : '';
+                        return { ...x, localAmt: v, amount: usdc };
+                      }));
+                    }}
+                  />
+                  {convertingRows[i] && (
+                    <div style={{ position:'absolute', top: i === 0 ? 22 : 0, left:0, right:0, bottom:0, display:'flex', alignItems:'center', justifyContent:'center', pointerEvents:'none' }}>
+                      <span style={{ fontSize:11, color:'var(--ac)', fontWeight:600, whiteSpace:'nowrap', animation:'pulse 1s ease-in-out infinite' }}>{convertingRows[i]}</span>
+                    </div>
+                  )}
+                </div>
+              </>);
+            })()}
             {multi.length > 1 && (
               <button
                 className="ap-btn ap-btn-danger"
@@ -426,9 +512,19 @@ export default function MultiSend({ multi, setMulti, loading, handleMultiReview,
               </button>
             )}
           </div>
-          <div style={{ marginTop: 6 }}>
-            {i === 0 && <div className="ap-label">Country</div>}
-            <CountrySelect value={r.country} onChange={v => setMulti(p => p.map((x, j) => j === i ? { ...x, country: v } : x))} />
+          <div style={{ marginTop: 6, display:'flex', gap:8, alignItems:'flex-end' }}>
+            <div style={{flex:1}}>
+              {i === 0 && <div className="ap-label">Country</div>}
+              <CountrySelect value={r.country} onChange={v => {
+                setMulti(p => {
+                  const updated = p.map((x, j) => j === i ? { ...x, country: v, localAmt: '' } : x);
+                  if (v && updated[i].amount) {
+                    setTimeout(() => animateConversion([i], updated, 'toLocal'), 100);
+                  }
+                  return updated;
+                });
+              }} />
+            </div>
           </div>
         </div>
       ))}
@@ -436,7 +532,7 @@ export default function MultiSend({ multi, setMulti, loading, handleMultiReview,
       <button
         className="ap-btn ap-btn-ghost"
         style={{ width: '100%', marginBottom: 14 }}
-        onClick={() => setMulti(p => [...p, { addr: '', amount: '', country: '' }])}
+        onClick={() => setMulti(p => [...p, { addr: '', amount: '', country: '', localAmt: '' }])}
       >
         + Add Recipient
       </button>
