@@ -44,9 +44,9 @@ SparkPay is a USDC remittance app built on Arc Testnet, where USDC is the native
 | Frontend | React, ethers.js v6 |
 | Smart Contracts | Solidity, OpenZeppelin, Arc Testnet |
 | Backend | Vercel serverless functions |
-| Database | Supabase |
-| Automation | Gelato Web3 Functions, Railway keeper service |
-| Security | Cloudflare Turnstile, WebAuthn passkeys, JWT sessions, Upstash rate limiting |
+| Database | Managed cloud database |
+| Automation | Scheduled on-chain execution via a keeper service |
+| Security | Bot protection, WebAuthn passkeys, JWT sessions, request rate limiting |
 | Hosting | Vercel |
 
 ## Project Structure
@@ -57,7 +57,7 @@ contracts/           Solidity contracts and deployment scripts
 contracts-hardhat/   Hardhat project for compiling, testing and verifying contracts
 keeper/              Keeper service that executes scheduled payments on-chain
 api/                 Backend API endpoints (Vercel serverless functions)
-web3-functions/      Gelato Web3 Functions for automated on-chain triggers
+web3-functions/      Serverless functions for automated on-chain triggers
 scripts/             Build and deployment scripts
 tools/               One-off operational and admin scripts
 test/                Contract test suite
@@ -85,7 +85,7 @@ npm install
 npm start
 ```
 
-The app needs environment variables for Supabase, Arc RPC endpoints and Cloudflare Turnstile to run fully; see the codebase for the variables it reads.
+The app needs several environment variables (database, Arc RPC endpoints, bot protection) to run fully; see the codebase for the variables it reads.
 
 ## Scripts
 
