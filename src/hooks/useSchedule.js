@@ -21,7 +21,8 @@ export const SCHED_ABI = [
   'function topUp(uint256 id) external payable',
   'function getPayment(uint256 id) external view returns (tuple(address sender,address recipient,uint256 amount,uint256 releaseTime,bool executed,bool cancelled,string country))',
   'function paymentCount() external view returns (uint256)',
-  'function getUserPayments(address user) external view returns (uint256[])'
+  'function getUserPayments(address user) external view returns (uint256[])',
+  'event PaymentScheduled(uint256 indexed id, address indexed sender, address indexed recipient, uint256 amount, uint256 releaseTime, string country)'
 ];
 
 export function useSchedule({ signer, address, walletName, newSched, setNewSched, setLoading, setStatus, setTxns, refreshBal }) {
@@ -73,11 +74,25 @@ export function useSchedule({ signer, address, walletName, newSched, setNewSched
 
       const finalizeSchedule = async () => {
         setStatus({ type: 'success', msg: 'Payment scheduled! USDC locked in escrow until ' + new Date(releaseTime * 1000).toLocaleString() });
+        let saveFailed = false;
         try {
-          const sched2 = new ethers.Contract(SCHED_ADDR, SCHED_ABI, readRpc());
-          const count = Number(await sched2.paymentCount());
-          const newId = count - 1;
-          await fetch('/api/schedule-request', {
+          // Read the real payment id from the PaymentScheduled event instead of
+          // guessing from paymentCount() - guessing is a race condition when another
+          // user's schedule() call gets mined in between, which causes id collisions
+          // that silently overwrite each other in the database.
+          const rp2 = readRpc();
+          const receipt = await rp2.getTransactionReceipt(tx.hash);
+          let newId = null;
+          for (const log of receipt?.logs || []) {
+            if (log.address.toLowerCase() !== SCHED_ADDR.toLowerCase()) continue;
+            try {
+              const parsed = iface.parseLog(log);
+              if (parsed?.name === 'PaymentScheduled') { newId = Number(parsed.args.id); break; }
+            } catch (_) { /* not this event, skip */ }
+          }
+          if (newId === null) throw new Error('Could not find PaymentScheduled event in transaction logs');
+
+          const saveRow = () => fetch('/api/schedule-request', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -87,7 +102,19 @@ export function useSchedule({ signer, address, walletName, newSched, setNewSched
               tx_hash: tx.hash
             })
           }).then(async r => { if (!r.ok) throw new Error(await r.text()); });
-        } catch (dbErr) { console.error('Failed to save scheduled_payments row:', dbErr.message); }
+
+          try {
+            await saveRow();
+          } catch (firstErr) {
+            console.error('Failed to save scheduled_payments row, retrying once:', firstErr.message);
+            await new Promise(r => setTimeout(r, 3000));
+            await saveRow();
+          }
+        } catch (dbErr) {
+          saveFailed = true;
+          console.error('Failed to save scheduled_payments row after retry:', dbErr.message);
+          setStatus({ type: 'error', msg: 'Payment was scheduled on-chain, but saving it to the app failed. Please save this transaction hash and contact support so it can be recorded manually: ' + tx.hash });
+        }
         const schedRec = {
           id: tx.hash + '_sched', hash: tx.hash, recipient: newSched.addr,
           amount: parseFloat(newSched.amount), country: newSched.country,
