@@ -132,7 +132,9 @@ export function OnChainSchedules({address,provider,signer,schedAddr,schedAbi,onE
     let results=null,lastErr=null;
     for(const url of rpcUrls){
       try{
-        const readProvider=new ethers.JsonRpcProvider(url,{name:'Arc Testnet',chainId:ARC_CHAIN_ID});
+        // One question per request: the free endpoints refuse a bundle of more than 10 or 25, and a wallet
+        // with many payments then saw no list at all.
+        const readProvider=new ethers.JsonRpcProvider(url,{name:'Arc Testnet',chainId:ARC_CHAIN_ID},{batchMaxCount:1});
         results=await attempt(readProvider);
         break;
       }catch(e){lastErr=e;}
