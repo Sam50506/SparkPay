@@ -1,3 +1,4 @@
+import { MAINTENANCE, MAINTENANCE_TEXT } from '../src/lib/maintenance.js';
 import { ethers } from 'ethers';
 
 const RPC = 'https://rpc.testnet.arc.network';
@@ -10,6 +11,7 @@ const SCHED_ABI = [
 ];
 
 export default async function handler(req, res) {
+  if (MAINTENANCE) return res.status(503).json({ error: MAINTENANCE_TEXT });
   try {
     const provider = new ethers.JsonRpcProvider(RPC, {name:'Arc Testnet',chainId:5042002});
     const wallet = new ethers.Wallet(PRIVATE_KEY, provider);

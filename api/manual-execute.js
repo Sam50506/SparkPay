@@ -1,3 +1,4 @@
+import { MAINTENANCE, MAINTENANCE_TEXT } from '../src/lib/maintenance.js';
 import { ethers } from 'ethers';
 import jwt from 'jsonwebtoken';
 import { rateLimit } from '../src/lib/rateLimit.js';
@@ -17,6 +18,7 @@ const SCHED_ABI_FULL = [
 ];
 
 export default async function handler(req, res) {
+  if (MAINTENANCE) return res.status(503).json({ error: MAINTENANCE_TEXT });
   if (req.method !== 'POST') return res.status(405).end();
 
   const allowed = await rateLimit(req, res, 'strict');
