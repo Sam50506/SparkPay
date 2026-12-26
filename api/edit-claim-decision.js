@@ -1,11 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
 import jwt from 'jsonwebtoken';
 
+const CASHBACK_SUSPENDED = true; // management decision, 26 December 2026
+
 const JWT_SECRET = process.env.PAYOUT_ADMIN_KEY;
 const ADMIN_ADDRESS = (process.env.ADMIN_ADDRESS || '0x9e086e6c07d5108ce40d84e9df1ce43caedd2306').toLowerCase();
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  // Cashback is suspended: no payout and no change of a claim or balance, also not by an administrator.
+  if (CASHBACK_SUSPENDED) return res.status(503).json({ error: 'Cashback is suspended. No claim was changed.' });
 
   const token = req.headers['authorization']?.replace('Bearer ', '');
   try {
