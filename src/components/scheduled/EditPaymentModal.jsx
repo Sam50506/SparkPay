@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
 import { ethers } from 'ethers';
+import { editAmount, SCHEDULING_PAUSED } from '../../lib/schedulingPause';
 
 export function EditPaymentModal({payment,paymentId,signer,contractAddress,schedAbi,onClose,onSuccess}){
   const existingDate=new Date(payment.releaseTime*1000);
   const pad=n=>String(n).padStart(2,'0');
   const[newRecipient,setNewRecipient]=useState(payment.recipient||'');
-  const[addAmount,setAddAmount]=useState(parseFloat(payment.amount).toFixed(2));
+  const shownAmount=parseFloat(payment.amount).toFixed(2);
+  const[addAmount,setAddAmount]=useState(shownAmount);
   const[newDate,setNewDate]=useState(existingDate.getFullYear()+'-'+pad(existingDate.getMonth()+1)+'-'+pad(existingDate.getDate()));
   const[newTime,setNewTime]=useState(pad(existingDate.getHours())+':'+pad(existingDate.getMinutes()));
   const[loading,setLoading]=useState(false);
   const[error,setError]=useState('');
 
   const submit=async()=>{
+    const amount=editAmount({typed:addAmount,shown:shownAmount,current:payment.amount,paused:SCHEDULING_PAUSED});
+    if(amount.error){setError(amount.error);return;}
     setLoading(true);setError('');
     try{
       const contract=new ethers.Contract(contractAddress,schedAbi,signer);
@@ -26,7 +30,7 @@ export function EditPaymentModal({payment,paymentId,signer,contractAddress,sched
           return;
         }
       }
-      const existingAmt=parseFloat(payment.amount)||0;const newAmt=addAmount&&parseFloat(addAmount)>0?parseFloat(addAmount):0;const diff=newAmt-existingAmt;const value=diff>0?ethers.parseUnits(diff.toFixed(6),18):0n;
+      const value=amount.add>0?ethers.parseUnits(amount.add.toFixed(6),18):0n;
       const feeData=await contract.runner.provider.getFeeData();
       const gasPrice=feeData.gasPrice||ethers.parseUnits('21','gwei');
       const tx=await contract.edit(paymentId,recipientArg,releaseTimeArg,'',{value,gasPrice,gasLimit:300000});

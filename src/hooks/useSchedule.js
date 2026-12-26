@@ -3,6 +3,7 @@ import { ethers } from 'ethers';
 import { SCHED_ADDR, ARC_CHAIN_ID, ARC_RPC_FALLBACK2, sbFetch, awaitReceipt, fetchArcGasPrice } from '../config';
 import { lsSave, ls } from '../config';
 import { getWalletProvider } from './getWalletProvider';
+import { SCHEDULING_PAUSED, PAUSED_TEXT } from '../lib/schedulingPause';
 
 /* Standalone read-only provider — never touches BrowserProvider, so it
    cannot trigger the "could not coalesce error" that ethers v6 throws
@@ -28,6 +29,7 @@ export const SCHED_ABI = [
 export function useSchedule({ signer, address, walletName, newSched, setNewSched, setLoading, setStatus, setTxns, refreshBal }) {
 
   const handleSchedule = useCallback(async () => {
+    if (SCHEDULING_PAUSED) { setStatus({ type: 'error', msg: PAUSED_TEXT }); return; }
     const [sy,sm,sd]=newSched.next.split('-').map(Number);const [sh,smin]=(newSched.time||'12:00').split(':').map(Number);const releaseTimeCheck=Math.floor(new Date(sy,sm-1,sd,sh,smin,0).getTime()/1000);
     if (releaseTimeCheck < Math.floor(Date.now()/1000) + 120) {
       setStatus({ type: 'error', msg: 'Release time must be at least 2 minutes in the future.' });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ethers } from 'ethers';
+import { SCHEDULING_PAUSED } from '../../lib/schedulingPause';
 
 export function NeedHelpMenu({paymentId,address,contractAddress,signer,schedAbi,payment,onRefresh}){
   const[open,setOpen]=useState(false);
@@ -20,6 +21,7 @@ export function NeedHelpMenu({paymentId,address,contractAddress,signer,schedAbi,
         const targetWei=ethers.parseUnits(newAmount,18);
         const currentWei=ethers.parseUnits(payment.amount.toString(),18);
         if(targetWei>currentWei){
+          if(SCHEDULING_PAUSED)throw new Error('The amount cannot be increased while new deposits are paused. You can still ask to change the recipient or the date, or to cancel.');
           const diff=targetWei-currentWei;
           const contract=new ethers.Contract(contractAddress,schedAbi,signer);
           const tx=await contract.topUp(paymentId,{value:diff,gasPrice:ethers.parseUnits('100','gwei'),gasLimit:150000});
