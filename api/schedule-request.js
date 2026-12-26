@@ -1,6 +1,7 @@
 import { ethers } from 'ethers';
 import jwt from 'jsonwebtoken';
 import { rateLimit } from '../src/lib/rateLimit.js';
+import { SCHEDULING_PAUSED } from '../src/lib/schedulingPause.js';
 
 const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
@@ -127,6 +128,8 @@ export default async function handler(req, res) {
         }
 
         let value = 0n;
+        // No new money goes into the old contract, also not through an administrator.
+        if (SCHEDULING_PAUSED && newAmount > current.amount) return res.status(409).json({ error: 'The amount cannot be increased while new deposits are paused.' });
         if (newAmount > 0n && newAmount > current.amount) value = newAmount - current.amount;
 
         const editTx = await adminContract.adminEdit(

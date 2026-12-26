@@ -4,6 +4,7 @@ import TimePicker from './TimePicker';
 import { OnChainSchedules } from './ScheduledPaymentsPanel';
 import { SCHED_ADDR, isValidAddr, getCurrencyForCountry } from '../config';
 import { SCHED_ABI } from '../hooks/useSchedule';
+import { SCHEDULING_PAUSED, PAUSED_TEXT } from '../lib/schedulingPause';
 
 const TZ_LABEL = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const EST_GAS_ARC = '0.0002';
@@ -90,7 +91,10 @@ export default function SchedulePage({
 
   return (
     <div>
-      <div className="ap-card">
+      {SCHEDULING_PAUSED?<div className="ap-card" role="status">
+        <div className="ap-card-title">Schedule Payment</div>
+        <div style={{fontSize:13,color:'var(--tx2)',lineHeight:1.7}}>{PAUSED_TEXT}</div>
+      </div>:<div className="ap-card">
         <div className="ap-card-title">Schedule Payment</div>
         <div className="ap-card-sub">Lock USDC now. It releases to the recipient automatically at your chosen time.</div>
         <div style={{fontSize:12,color:'var(--tx3)',marginBottom:16,lineHeight:1.7,paddingLeft:12,borderLeft:'2px solid var(--b2)'}}>USDC is locked in a smart contract escrow and released automatically when the time arrives. You can cancel anytime before release to get your USDC back.</div>
@@ -209,7 +213,7 @@ export default function SchedulePage({
             </div>
           </div>
         )}
-      </div>
+      </div>}
       <OnChainSchedules address={address} provider={provider} signer={signer} schedAddr={SCHED_ADDR} schedAbi={SCHED_ABI} onExecute={handleExecute} onCancel={handleCancelSched} loading={loading} rates={rates}/>
     </div>
   );
