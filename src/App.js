@@ -17,6 +17,7 @@ import ConfirmModal from './components/ConfirmModal';
 import QRModal from './components/QRModal';
 import OnboardingModal, { SparkPayLogo } from './components/OnboardingModal';
 import { IC } from './icons';
+import { CASHBACK_PAUSED_TEXT } from './lib/cashbackPause';
 import { NavTooltip, CashbackToast, ResumeModal, WalletPicker } from './components/Modals';
 
 import { AdminPanel } from './components/AdminPanel';
@@ -122,14 +123,8 @@ function AppInner() {
   }catch(e){return new Set(ls('arc_deleted_hashes_'+address,[]));}
 },[address]);
 
-  const awardCashback=useCallback(async(txHash,txAmount)=>{if(!txAmount||parseFloat(txAmount)<5)return;const amt=parseFloat((parseFloat(txAmount)*0.01).toFixed(3));if(amt<=0)return;
-    try{
-      const r=await fetch('/api/cashback',{method:'POST',headers:{'Content-Type':'application/json','x-internal-secret':process.env.REACT_APP_INTERNAL_SECRET||'sparkpay_internal_2805'},body:JSON.stringify({action:'award',wallet_address:address,amount:amt,tx_hash:txHash})});
-      const d=await r.json();
-      if(d.success){setCashbackPending(d.newBalance);}
-    }catch(e){console.error('Cashback award failed:',e);}
-    setCashbackHistory(prev=>[{amount:amt,txHash,ts:Date.now()},...prev.slice(0,49)]);setCashbackToastData({amount:amt.toFixed(3)});setShowCashbackToast(true);
-  },[address]);
+  // Cashback is suspended. The browser never awards anything: it cannot keep a password secret.
+  const awardCashback=useCallback(()=>{},[]);
   const refreshPendingTxns=useCallback(async()=>{
     try{
       const rp=new ethers.JsonRpcProvider(ARC_RPC_FALLBACK2,{name:'Arc Testnet',chainId:ARC_CHAIN_ID});
@@ -154,12 +149,7 @@ function AppInner() {
   useEffect(()=>{if(tab==='history'&&signer){loadDeletedHashes().then(()=>loadContractHistory());setTxPage(1);setTxSearch('');setTxFilter('all');setExpandedTx(null);}if(signer&&address){(async()=>{try{let sched=null;for(const url of [ARC_RPC_FALLBACK2,ARC_RPC_FALLBACK3,ARC_RPC_FALLBACK]){try{const rp=new ethers.JsonRpcProvider(url,{name:'Arc Testnet',chainId:ARC_CHAIN_ID});await rp.getBlockNumber();sched=new ethers.Contract(SCHED_ADDR,SCHED_ABI,rp);break;}catch(_){}}if(!sched){sched=new ethers.Contract(SCHED_ADDR,SCHED_ABI,signer.provider||provider);}const scheduledTxns=txns.filter(t=>t.type==='scheduled'&&t.status==='scheduled');for(const st of scheduledTxns){const idMatch=st.id&&st.id.includes('_sched')?null:null;}const rawIds=await sched.getUserPayments(address);const ids=[...rawIds].map(x=>Number(x));const entries=await Promise.all(ids.map(async i=>[i,await sched.getPayment(i)]));const onChainMap=Object.fromEntries(entries);setTxns(prev=>{let changed=false;const updated=prev.map(t=>{if(t.type==='scheduled'&&t.status==='scheduled'){const match=Object.entries(onChainMap).find(([id,p])=>p.recipient.toLowerCase()===t.recipient.toLowerCase()&&Math.abs(parseFloat(ethers.formatUnits(p.amount,18))-parseFloat(t.amount))<0.001&&Number(p.releaseTime)===Number(t.releaseTime||t.timestamp));if(match){const[,p]=match;if(p.executed){changed=true;return{...t,status:'confirmed'};}if(p.cancelled){changed=true;return{...t,status:'cancelled'};}}}return t;});if(changed)lsSave('arc_txhistory_'+address,updated);return changed?updated:prev;});}catch(e){console.log('sync error',e);}})();}},[tab,signer,address]);useEffect(()=>{setStatus(null);},[tab]);useEffect(()=>{if(tab==='rewards'&&address){fetchMyClaims();setSeenCashback(cashbackPending);lsSave('arc_seen_cashback_'+address,cashbackPending);}},[tab,address]);useEffect(()=>{if(tab==='settings'&&address&&address.toLowerCase()==='0x9e086e6c07d5108ce40d84e9df1ce43caedd2306'){sbSelect('cashback_claims','status=eq.pending&select=id').then(rows=>setPendingClaimsCount(rows?.length||0)).catch(()=>{});}},[tab,address]);
 
   const fetchMyClaims=async()=>{if(!address)return;setClaimsLoading(true);try{const rows=await sbSelect('cashback_claims','wallet_address=eq.'+address+'&order=timestamp.desc&limit=10');setMyClaimsHistory(rows||[]);if(rows&&rows.length>0&&rows[0].status==='paid'&&claimSubmitted===true){setClaimSubmitted('paid');setTimeout(()=>setClaimSubmitted(false),5000);}}catch(e){console.error(e);}setClaimsLoading(false);};
-  const claimCashback=async(turnstileToken)=>{const amt=parseFloat(claimAmt)||cashbackPending;if(cashbackPending<5||claimLoading||amt<5||amt>cashbackPending)return;if(!turnstileToken){setStatus({type:'error',msg:'Security check failed. Please try again.'});return;}setClaimLoading(true);try{
-    const claimRes=await fetch('/api/cashback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'claim',wallet_address:address,amount:amt,turnstileToken})});
-    const claimData=await claimRes.json();
-    if(!claimRes.ok)throw new Error(claimData.error||'Claim failed');
-    setClaimSubmitted(true);setCashbackPending(claimData.newBalance);
-  }catch(e){setStatus({type:'error',msg:'Claim failed: '+e.message});}setClaimLoading(false);};
+  const claimCashback=async()=>{setStatus({type:'error',msg:CASHBACK_PAUSED_TEXT});};
 
   const exportCSV=()=>{const rows=[['Type','Hash','Recipient','Amount (USDC)','Country','Date','Status'],...txns.map(t=>['Send',t.hash||'',t.recipient||'',t.amount||'',t.country||'',fmtDate(t.timestamp),t.status||'']),...ls('arc_invoices',[]).map(i=>['Invoice',i.id||'',i.payer||'',i.amount||'',i.country||'',fmtDate(i.ts),i.paid?'Paid':'Unpaid']),...scheds.map(s=>['Scheduled','',s.addr||'',s.amount||'',s.country||'',s.next||'',s.freq||''])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='sparkpay-history.csv';a.click();URL.revokeObjectURL(url);};
 

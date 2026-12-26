@@ -39,7 +39,7 @@
   },
   "scripts": {
     "start": "craco start",
-    "build": "CI=false craco build",
+    "build": "CI=false craco build && node scripts/check-public-build.mjs",
     "test": "craco test",
     "eject": "react-scripts eject"
   },
